@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stack Atlas · BYOK by DTDM</title>
+<!--
+  Stack Atlas — BYOK tool by DTDM · v1.0 — updated Dec 2026
+  Stack planner (Stack It Up) + stack diagrams (Stack Atlas) + chat, in one file. No dependencies.
+  Your API key is kept in this browser's localStorage only if you tick "Remember on this device".
+  The only network requests this file makes go to the provider you pick, and only when you press Send:
+    api.anthropic.com · openrouter.ai
+  The data: URIs near the top of the script are the service logos (images only).
+  Planning, diagrams and examples work without any key.
+-->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src data:; connect-src https://api.anthropic.com https://openrouter.ai; base-uri 'none'; form-action 'none'">
+<style>
+:root{--bg:#0a0c10;--panel:#11141b;--panel2:#171b25;--line:#252b38;--ink:#eef1f6;--mute:#9aa3b2;--acc:#3ee6c4;--accink:#04140f;--err:#ff8a8a;--warn:#f5c265}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Archivo,system-ui,sans-serif}
+a{color:var(--acc)}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase}
+.top{display:flex;gap:14px;align-items:baseline;padding:14px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.top h1{font-size:22px;margin:0;letter-spacing:-.02em}
+.top p{margin:0;color:var(--mute)}
+.app{display:grid;grid-template-columns:390px minmax(0,1fr);height:calc(100vh - 66px);min-height:560px}
+.embedded .top{display:none}
+.embedded .app{height:780px}
+.side{display:flex;flex-direction:column;border-right:1px solid var(--line);min-height:0}
+.tabs{display:flex;gap:4px;padding:8px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.tabs button,.btn{font:600 13px Archivo,system-ui,sans-serif;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:9px;padding:8px 13px;cursor:pointer;min-height:36px}
+.tabs button[aria-pressed=true],.btn.primary{background:var(--acc);color:var(--accink);border-color:var(--acc)}
+.tabs button{flex:1}
+.btn:disabled{opacity:.5;cursor:progress}
+.pane{flex:1;overflow:auto;padding:14px;min-height:0}
+.gt{margin:18px 0 8px;color:var(--acc)}
+.gt:first-child{margin-top:0}
+.f{display:grid;gap:4px;color:var(--mute);font-size:13px;margin-bottom:10px}
+input[type=text],input[type=password],select,textarea{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:8px 10px;width:100%;min-height:38px}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--acc);outline-offset:-1px}
+.ck{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border:1px solid var(--line);border-radius:10px;margin-bottom:6px;cursor:pointer;background:var(--panel)}
+.ck:has(input:checked){border-color:var(--acc);background:var(--panel2)}
+.ck input{margin-top:3px;accent-color:var(--acc);flex:none}
+.ck b{display:block;font-weight:600}
+.ck span span{display:block;color:var(--mute);font-size:12.5px}
+.ex{display:block;width:100%;text-align:left;margin-bottom:6px}
+.ex small{display:block;color:var(--mute);font-weight:400}
+.ex[aria-current=true]{border-color:var(--acc);background:var(--panel2)}
+.main{display:flex;flex-direction:column;min-width:0;min-height:0}
+.bar{display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap;padding:8px 14px;border-bottom:1px solid var(--line)}
+.bar h2{font-size:16px;margin:0}
+.bar p{margin:0;color:var(--mute);font-size:12.5px}
+.views{display:flex;gap:4px;flex-wrap:wrap}
+#stage{flex:1;position:relative;overflow:hidden;min-height:0;background:#fff;touch-action:none;cursor:grab}
+#svg{width:100%;height:100%;display:block;user-select:none;-webkit-user-select:none}
+#empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;color:#5b6573;padding:24px}
+#details{flex:1;overflow:auto;padding:16px;min-height:0}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:12px}
+.box h3{margin:0 0 8px;color:var(--acc)}
+.box ul,.box ol{margin:0;padding-left:20px}
+.box li{margin:5px 0}
+.tag{font-size:11px;border:1px solid var(--warn);color:var(--warn);border-radius:99px;padding:0 7px;margin-left:6px;white-space:nowrap}
+.muted{color:var(--mute);font-size:12.5px}
+#log{display:flex;flex-direction:column;gap:10px;margin-bottom:10px}
+.msg{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--panel);overflow-wrap:anywhere}
+.msg.me{background:var(--panel2);align-self:flex-end;max-width:92%;white-space:pre-wrap}
+.msg.err{border-color:#5a2a2a;color:var(--err)}
+.msg p{margin:0 0 8px}.msg p:last-child{margin:0}
+.msg ul,.msg ol{margin:0 0 8px;padding-left:20px}
+.msg .btn{margin-top:8px}
+.msg .src{display:block;font-size:12px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.chips button{font-weight:400;font-size:12.5px;text-align:left}
+.ask{border-top:1px solid var(--line);padding:10px 14px;display:grid;gap:8px}
+.ask textarea{resize:vertical;min-height:58px}
+.row{display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.row label{display:flex;gap:7px;align-items:center;color:var(--mute);font-size:12.5px;cursor:pointer}
+details.key{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:10px}
+details.key summary{cursor:pointer;font-weight:600}
+details.key>div{margin-top:10px}
+@media(max-width:820px){
+ .app,.embedded .app{display:flex;flex-direction:column;height:auto}
+ .side{border-right:0;border-bottom:1px solid var(--line)}
+ .pane{max-height:60vh}
+ .main{height:75vh}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="mono" href="https://byok.dtdm.us" style="text-decoration:none">BYOK · DTDM</a>
+  <h1>Stack Atlas</h1>
+  <p>Plan a site or app, see the stack as a diagram, ask about it.</p>
+</header>
+<div class="app">
+  <aside class="side">
+    <div class="tabs" role="group" aria-label="Sections">
+      <button type="button" data-tab="plan">Plan</button>
+      <button type="button" data-tab="examples">Examples</button>
+      <button type="button" data-tab="ask">Ask</button>
+    </div>
+    <div class="pane" id="pane-plan">
+      <h2 class="mono gt">Starting point</h2>
+      <label class="f">Domain / website<select id="s-domain"><option value="needs">Needs to be set up</option><option value="has">Already have it</option></select></label>
+      <label class="f">Email address<select id="s-email"><option value="forward">Forwarding (free)</option><option value="has">Already have it</option><option value="mailbox">Full mailbox</option></select></label>
+      <label class="f">GitHub account<select id="s-github"><option value="needs">Needs to be set up</option><option value="has">Already have it</option></select></label>
+      <div id="features"></div>
+      <button type="button" class="btn" id="clear">Clear my choices</button>
+    </div>
+    <div class="pane" id="pane-examples"></div>
+    <div class="pane" id="pane-ask">
+      <details class="key" id="keybox" open>
+        <summary>Your API key</summary>
+        <div>
+          <label class="f">Provider<select id="prov"><option value="anthropic">Anthropic (Claude)</option><option value="openrouter">OpenRouter (any model)</option></select></label>
+          <label class="f">Model<input type="text" id="model" autocomplete="off" spellcheck="false"></label>
+          <label class="f">API key<input type="password" id="key" autocomplete="off" spellcheck="false"></label>
+          <div class="row"><label><input type="checkbox" id="rem"> Remember on this device</label><span class="muted" id="keynote"></span></div>
+          <p class="muted">Use a dedicated key with a spend limit. Delete it when you're done.</p>
+        </div>
+      </details>
+      <div class="chips" id="starters"></div>
+      <div id="log" aria-live="polite"></div>
+    </div>
+    <form class="ask" id="ask" hidden>
+      <textarea id="q" placeholder="Describe your idea or ask about the stack" aria-label="Your message"></textarea>
+      <div class="row">
+        <label><input type="checkbox" id="web"> Check the web (costs more)</label>
+        <button type="submit" class="btn primary" id="send">Send</button>
+      </div>
+    </form>
+  </aside>
+  <section class="main">
+    <div class="bar">
+      <div><h2 id="title"></h2><p id="sub"></p></div>
+      <div class="views">
+        <button type="button" class="btn" data-view="mind">Mind map</button>
+        <button type="button" class="btn" data-view="org">Org chart</button>
+        <button type="button" class="btn" data-view="flow">Flow</button>
+        <button type="button" class="btn" data-view="details">Details</button>
+        <button type="button" class="btn" id="fit">Fit</button>
+      </div>
+    </div>
+    <div id="stage"><svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg><div id="empty" hidden>Pick a feature under Plan, open an example, or describe your idea under Ask.</div></div>
+    <div id="details" hidden></div>
+  </section>
+</div>
+<script>
+"use strict";
+const LOGOS = {
+"claude":{"n":"Claude","u":"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' width='256' height='257' viewBox='0 0 256 257'%3E%3Cpath fill='%23d97757' d='m50.228 170.321l50.357-28.257l.843-2.463l-.843-1.361h-2.462l-8.426-.518l-28.775-.778l-24.952-1.037l-24.175-1.296l-6.092-1.297L0 125.796l.583-3.759l5.12-3.434l7.324.648l16.202 1.101l24.304 1.685l17.629 1.037l26.118 2.722h4.148l.583-1.685l-1.426-1.037l-1.101-1.037l-25.147-17.045l-27.22-18.017l-14.258-10.37l-7.713-5.25l-3.888-4.925l-1.685-10.758l7-7.713l9.397.649l2.398.648l9.527 7.323l20.35 15.75L94.817 91.9l3.889 3.24l1.555-1.102l.195-.777l-1.75-2.917l-14.453-26.118l-15.425-26.572l-6.87-11.018l-1.814-6.61c-.648-2.723-1.102-4.991-1.102-7.778l7.972-10.823L71.42 0l10.63 1.426l4.472 3.888l6.61 15.101l10.694 23.786l16.591 32.34l4.861 9.592l2.592 8.879l.973 2.722h1.685v-1.556l1.36-18.211l2.528-22.36l2.463-28.776l.843-8.1l4.018-9.722l7.971-5.25l6.222 2.981l5.12 7.324l-.713 4.73l-3.046 19.768l-5.962 30.98l-3.889 20.739h2.268l2.593-2.593l10.499-13.934l17.628-22.036l7.778-8.749l9.073-9.657l5.833-4.601h11.018l8.1 12.055l-3.628 12.443l-11.342 14.388l-9.398 12.184l-13.48 18.147l-8.426 14.518l.778 1.166l2.01-.194l30.46-6.481l16.462-2.982l19.637-3.37l8.88 4.148l.971 4.213l-3.5 8.62l-20.998 5.184l-24.628 4.926l-36.682 8.685l-.454.324l.519.648l16.526 1.555l7.065.389h17.304l32.21 2.398l8.426 5.574l5.055 6.805l-.843 5.184l-12.962 6.611l-17.498-4.148l-40.83-9.721l-14-3.5h-1.944v1.167l11.666 11.406l21.387 19.314l26.767 24.887l1.36 6.157l-3.434 4.86l-3.63-.518l-23.526-17.693l-9.073-7.972l-20.545-17.304h-1.36v1.814l4.73 6.935l25.017 37.59l1.296 11.536l-1.814 3.76l-6.481 2.268l-7.13-1.297l-14.647-20.544l-15.1-23.138l-12.185-20.739l-1.49.843l-7.194 77.448l-3.37 3.953l-7.778 2.981l-6.48-4.925l-3.436-7.972l3.435-15.749l4.148-20.544l3.37-16.333l3.046-20.285l1.815-6.74l-.13-.454l-1.49.194l-15.295 20.999l-23.267 31.433l-18.406 19.702l-4.407 1.75l-7.648-3.954l.713-7.064l4.277-6.286l25.47-32.405l15.36-20.092l9.917-11.6l-.065-1.686h-.583L44.07 198.125l-12.055 1.555l-5.185-4.86l.648-7.972l2.463-2.593l20.35-13.999z'/%3E%3C/svg%3E","w":false,"dark":false},
+"anthropic":{"n":"Anthropic API","u":"data:image/svg+xml,%3Csvg width='24' height='24' fill='%23141413' role='img' viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg'%3E%3Ctitle%3EAnthropic%3C/title%3E%3Cpath d='M17.3041 3.541h-3.6718l6.696 16.918H24Zm-10.6082 0L0 20.459h3.7442l1.3693-3.5527h7.0052l1.3693 3.5528h3.7442L10.5363 3.5409Zm-.3712 10.2232 2.2914-5.9456 2.2914 5.9456Z'/%3E%3C/svg%3E","w":false,"dark":false},
+"openrouter":{"n":"OpenRouter","u":"data:image/svg+xml,%3Csvg width='24' height='24' fill='%231f2937' role='img' viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg'%3E%3Ctitle%3EOpenRouter%3C/title%3E%3Cpath d='M16.778 1.844v1.919q-.569-.026-1.138-.032-.708-.008-1.415.037c-1.93.126-4.023.728-6.149 2.237-2.911 2.066-2.731 1.95-4.14 2.75-.396.223-1.342.574-2.185.798-.841.225-1.753.333-1.751.333v4.229s.768.108 1.61.333c.842.224 1.789.575 2.185.799 1.41.798 1.228.683 4.14 2.75 2.126 1.509 4.22 2.11 6.148 2.236.88.058 1.716.041 2.555.005v1.918l7.222-4.168-7.222-4.17v2.176c-.86.038-1.611.065-2.278.021-1.364-.09-2.417-.357-3.979-1.465-2.244-1.593-2.866-2.027-3.68-2.508.889-.518 1.449-.906 3.822-2.59 1.56-1.109 2.614-1.377 3.978-1.466.667-.044 1.418-.017 2.278.02v2.176L24 6.014Z'/%3E%3C/svg%3E","w":false,"dark":false},
+"github":{"n":"GitHub","u":"data:image/svg+xml,%3Csvg width='24' height='24' fill='%23181717' role='img' viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg'%3E%3Ctitle%3EGitHub%3C/title%3E%3Cpath d='M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12'/%3E%3C/svg%3E","w":false,"dark":false},
+"githubpages":{"n":"GitHub Pages","u":"data:image/svg+xml,%3Csvg width='24' height='24' fill='%23181717' role='img' viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg'%3E%3Ctitle%3EGitHub%3C/title%3E%3Cpath d='M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12'/%3E%3C/svg%3E","w":false,"dark":false},
+"railway":{"n":"Railway","u":"data:image/svg+xml,%3Csvg width='24' height='24' fill='%230B0D0E' role='img' viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg'%3E%3Ctitle%3ERailway%3C/title%3E%3Cpath d='M.113 10.27A13.026 13.026 0 000 11.48h18.23c-.064-.125-.15-.237-.235-.347-3.117-4.027-4.793-3.677-7.19-3.78-.8-.034-1.34-.048-4.524-.048-1.704 0-3.555.005-5.358.01-.234.63-.459 1.24-.567 1.737h9.342v1.216H.113v.002zm18.26 2.426H.009c.02.326.05.645.094.961h16.955c.754 0 1.179-.429 1.315-.96zm-17.318 4.28s2.81 6.902 10.93 7.024c4.855 0 9.027-2.883 10.92-7.024H1.056zM11.988 0C7.5 0 3.593 2.466 1.531 6.108l4.75-.005v-.002c3.71 0 3.849.016 4.573.047l.448.016c1.563.052 3.485.22 4.996 1.364.82.621 2.007 1.99 2.712 2.965.654.902.842 1.94.396 2.934-.408.914-1.289 1.458-2.353 1.458H.391s.099.42.249.886h22.748A12.026 12.026 0 0024 12.005C24 5.377 18.621 0 11.988 0z'/%3E%3C/svg%3E","w":false,"dark":false},
+"cloudflare":{"n":"Cloudflare","u":"data:image/svg+xml,%3Csvg width='24' height='24' fill='%23F38020' role='img' viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg'%3E%3Ctitle%3ECloudflare%3C/title%3E%3Cpath d='M16.5088 16.8447c.1475-.5068.0908-.9707-.1553-1.3154-.2246-.3164-.6045-.499-1.0615-.5205l-8.6592-.1123a.1559.1559 0 0 1-.1333-.0713c-.0283-.042-.0351-.0986-.021-.1553.0278-.084.1123-.1484.2036-.1562l8.7359-.1123c1.0351-.0489 2.1601-.8868 2.5537-1.9136l.499-1.3013c.0215-.0561.0293-.1128.0147-.168-.5625-2.5463-2.835-4.4453-5.5499-4.4453-2.5039 0-4.6284 1.6177-5.3876 3.8614-.4927-.3658-1.1187-.5625-1.794-.499-1.2026.119-2.1665 1.083-2.2861 2.2856-.0283.31-.0069.6128.0635.894C1.5683 13.171 0 14.7754 0 16.752c0 .1748.0142.3515.0352.5273.0141.083.0844.1475.1689.1475h15.9814c.0909 0 .1758-.0645.2032-.1553l.12-.4268zm2.7568-5.5634c-.0771 0-.1611 0-.2383.0112-.0566 0-.1054.0415-.127.0976l-.3378 1.1744c-.1475.5068-.0918.9707.1543 1.3164.2256.3164.6055.498 1.0625.5195l1.8437.1133c.0557 0 .1055.0263.1329.0703.0283.043.0351.1074.0214.1562-.0283.084-.1132.1485-.204.1553l-1.921.1123c-1.041.0488-2.1582.8867-2.5527 1.914l-.1406.3585c-.0283.0713.0215.1416.0986.1416h6.5977c.0771 0 .1474-.0489.169-.126.1122-.4082.1757-.837.1757-1.2803 0-2.6025-2.125-4.727-4.7344-4.727'/%3E%3C/svg%3E","w":false,"dark":false},
+"cfpages":{"n":"Cloudflare Pages","u":"data:image/svg+xml,%3Csvg width='24' height='24' fill='%23F38020' role='img' viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg'%3E%3Ctitle%3ECloudflare Pages%3C/title%3E%3Cpath d='M10.715 14.32H5.442l-.64-1.203L13.673 0l1.397.579-1.752 9.112h5.24l.648 1.192L10.719 24l-1.412-.54ZM4.091 5.448a.5787.5787 0 1 1 0-1.1574.5787.5787 0 0 1 0 1.1574zm1.543 0a.5787.5787 0 1 1 0-1.1574.5787.5787 0 0 1 0 1.1574zm1.544 0a.5787.5787 0 1 1 0-1.1574.5787.5787 0 0 1 0 1.1574zm8.657-2.7h5.424l.772.771v16.975l-.772.772h-7.392l.374-.579h6.779l.432-.432V3.758l-.432-.432h-4.676l-.552 2.85h-.59l.529-2.877.108-.552ZM2.74 21.265l-.772-.772V3.518l.772-.771h7.677l-.386.579H2.98l-.432.432v16.496l.432.432h5.586l-.092.579zm1.157-1.93h3.28l-.116.58h-3.55l-.192-.193v-3.473l.578 1.158zm13.117 0 .579.58H14.7l.385-.58z'/%3E%3C/svg%3E","w":false,"dark":false},
+"workers":{"n":"Cloudflare Workers","u":"data:image/svg+xml,%3Csvg width='24' height='24' fill='%23F38020' role='img' viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg'%3E%3Ctitle%3ECloudflare Workers%3C/title%3E%3Cpath d='m8.213.063 8.879 12.136-8.67 11.739h2.476l8.665-11.735-8.89-12.14Zm4.728 0 9.02 11.992-9.018 11.883h2.496L24 12.656v-1.199L15.434.063ZM7.178 2.02.01 11.398l-.01 1.2 7.203 9.644 1.238-1.676-6.396-8.556 6.361-8.313Z'/%3E%3C/svg%3E","w":false,"dark":false},
+"d1":{"n":"Cloudflare D1","u":"data:image/svg+xml,%3Csvg width='24' height='24' fill='%23F38020' role='img' viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg'%3E%3Ctitle%3ECloudflare%3C/title%3E%3Cpath d='M16.5088 16.8447c.1475-.5068.0908-.9707-.1553-1.3154-.2246-.3164-.6045-.499-1.0615-.5205l-8.6592-.1123a.1559.1559 0 0 1-.1333-.0713c-.0283-.042-.0351-.0986-.021-.1553.0278-.084.1123-.1484.2036-.1562l8.7359-.1123c1.0351-.0489 2.1601-.8868 2.5537-1.9136l.499-1.3013c.0215-.0561.0293-.1128.0147-.168-.5625-2.5463-2.835-4.4453-5.5499-4.4453-2.5039 0-4.6284 1.6177-5.3876 3.8614-.4927-.3658-1.1187-.5625-1.794-.499-1.2026.119-2.1665 1.083-2.2861 2.2856-.0283.31-.0069.6128.0635.894C1.5683 13.171 0 14.7754 0 16.752c0 .1748.0142.3515.0352.5273.0141.083.0844.1475.1689.1475h15.9814c.0909 0 .1758-.0645.2032-.1553l.12-.4268zm2.7568-5.5634c-.0771 0-.1611 0-.2383.0112-.0566 0-.1054.0415-.127.0976l-.3378 1.1744c-.1475.5068-.0918.9707.1543 1.3164.2256.3164.6055.498 1.0625.5195l1.8437.1133c.0557 0 .1055.0263.1329.0703.0283.043.0351.1074.0214.1562-.0283.084-.1132.1485-.204.1553l-1.921.1123c-1.041.0488-2.1582.8867-2.5527 1.914l-.1406.3585c-.0283.0713.0215.1416.0986.1416h6.5977c.0771 0 .1474-.0489.169-.126.1122-.4082.1757-.837.1757-1.2803 0-2.6025-2.125-4.727-4.7344-4.727'/%3E%3C/svg%3E","w":false,"dark":false},
+"turnstile":{"n":"Turnstile","u":"data:image/svg+xml,%3Csvg width='24' height='24' fill='%23F38020' role='img' viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg'%3E%3Ctitle%3ECloudflare%3C/title%3E%3Cpath d='M16.5088 16.8447c.1475-.5068.0908-.9707-.1553-1.3154-.2246-.3164-.6045-.499-1.0615-.5205l-8.6592-.1123a.1559.1559 0 0 1-.1333-.0713c-.0283-.042-.0351-.0986-.021-.1553.0278-.084.1123-.1484.2036-.1562l8.7359-.1123c1.0351-.0489 2.1601-.8868 2.5537-1.9136l.499-1.3013c.0215-.0561.0293-.1128.0147-.168-.5625-2.5463-2.835-4.4453-5.5499-4.4453-2.5039 0-4.6284 1.6177-5.3876 3.8614-.4927-.3658-1.1187-.5625-1.794-.499-1.2026.119-2.1665 1.083-2.2861 2.2856-.0283.31-.0069.6128.0635.894C1.5683 13.171 0 14.7754 0 16.752c0 .1748.0142.3515.0352.5273.0141.083.0844.1475.1689.1475h15.9814c.0909 0 .1758-.0645.2032-.1553l.12-.4268zm2.7568-5.5634c-.0771 0-.1611 0-.2383.0112-.0566 0-.1054.0415-.127.0976l-.3378 1.1744c-.1475.5068-.0918.9707.1543 1.3164.2256.3164.6055.498 1.0625.5195l1.8437.1133c.0557 0 .1055.0263.1329.0703.0283.043.0351.1074.0214.1562-.0283.084-.1132.1485-.204.1553l-1.921.1123c-1.041.0488-2.1582.8867-2.5527 1.914l-.1406.3585c-.0283.0713.0215.1416.0986.1416h6.5977c.0771 0 .1474-.0489.169-.126.1122-.4082.1757-.837.1757-1.2803 0-2.6025-2.125-4.727-4.7344-4.727'/%3E%3C/svg%3E","w":false,"dark":false},
+"analytics":{"n":"Web Analytics","u":"data:image/svg+xml,%3Csvg width='24' height='24' fill='%23F38020' role='img' viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg'%3E%3Ctitle%3ECloudflare%3C/title%3E%3Cpath d='M16.5088 16.8447c.1475-.5068.0908-.9707-.1553-1.3154-.2246-.3164-.6045-.499-1.0615-.5205l-8.6592-.1123a.1559.1559 0 0 1-.1333-.0713c-.0283-.042-.0351-.0986-.021-.1553.0278-.084.1123-.1484.2036-.1562l8.7359-.1123c1.0351-.0489 2.1601-.8868 2.5537-1.9136l.499-1.3013c.0215-.0561.0293-.1128.0147-.168-.5625-2.5463-2.835-4.4453-5.5499-4.4453-2.5039 0-4.6284 1.6177-5.3876 3.8614-.4927-.3658-1.1187-.5625-1.794-.499-1.2026.119-2.1665 1.083-2.2861 2.2856-.0283.31-.0069.6128.0635.894C1.5683 13.171 0 14.7754 0 16.752c0 .1748.0142.3515.0352.5273.0141.083.0844.1475.1689.1475h15.9814c.0909 0 .1758-.0645.2032-.1553l.12-.4268zm2.7568-5.5634c-.0771 0-.1611 0-.2383.0112-.0566 0-.1054.0415-.127.0976l-.3378 1.1744c-.1475.5068-.0918.9707.1543 1.3164.2256.3164.6055.498 1.0625.5195l1.8437.1133c.0557 0 .1055.0263.1329.0703.0283.043.0351.1074.0214.1562-.0283.084-.1132.1485-.204.1553l-1.921.1123c-1.041.0488-2.1582.8867-2.5527 1.914l-.1406.3585c-.0283.0713.0215.1416.0986.1416h6.5977c.0771 0 .1474-.0489.169-.126.1122-.4082.1757-.837.1757-1.2803 0-2.6025-2.125-4.727-4.7344-4.727'/%3E%3C/svg%3E","w":false,"dark":false},
+"mongodb":{"n":"MongoDB Atlas","u":"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' width='256' height='549' viewBox='0 0 256 549'%3E%3Cpath fill='%2301ec64' d='M175.622 61.108C152.612 33.807 132.797 6.078 128.749.32a1.03 1.03 0 0 0-1.492 0c-4.048 5.759-23.863 33.487-46.874 60.788c-197.507 251.896 31.108 421.89 31.108 421.89l1.917 1.28c1.704 26.234 5.966 63.988 5.966 63.988h17.045s4.26-37.54 5.965-63.987l1.918-1.494c.213.214 228.828-169.78 31.32-421.677m-47.726 418.05s-10.227-8.744-12.997-13.222v-.428l12.358-274.292c0-.853 1.279-.853 1.279 0l12.357 274.292v.428c-2.77 4.478-12.997 13.223-12.997 13.223'/%3E%3C/svg%3E","w":false,"dark":false},
+"supabase":{"n":"Supabase","u":"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' width='256' height='263' viewBox='0 0 256 263'%3E%3Cdefs%3E%3ClinearGradient id='SVGMPst3dYn' x1='20.862%25' x2='63.426%25' y1='20.687%25' y2='44.071%25'%3E%3Cstop offset='0%25' stop-color='%23249361'/%3E%3Cstop offset='100%25' stop-color='%233ecf8e'/%3E%3C/linearGradient%3E%3ClinearGradient id='SVGNaiFRdXR' x1='1.991%25' x2='21.403%25' y1='-13.158%25' y2='34.708%25'%3E%3Cstop offset='0%25'/%3E%3Cstop offset='100%25' stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='url(%23SVGMPst3dYn)' d='M149.602 258.579c-6.718 8.46-20.338 3.824-20.5-6.977l-2.367-157.984h106.229c19.24 0 29.971 22.223 18.007 37.292z'/%3E%3Cpath fill='url(%23SVGNaiFRdXR)' fill-opacity='.2' d='M149.602 258.579c-6.718 8.46-20.338 3.824-20.5-6.977l-2.367-157.984h106.229c19.24 0 29.971 22.223 18.007 37.292z'/%3E%3Cpath fill='%233ecf8e' d='M106.399 4.37c6.717-8.461 20.338-3.826 20.5 6.976l1.037 157.984H23.037c-19.241 0-29.973-22.223-18.008-37.292z'/%3E%3C/svg%3E","w":false,"dark":false},
+"google":{"n":"Google OAuth","u":"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' width='256' height='262' viewBox='0 0 256 262'%3E%3Cpath fill='%234285f4' d='M255.878 133.451c0-10.734-.871-18.567-2.756-26.69H130.55v48.448h71.947c-1.45 12.04-9.283 30.172-26.69 42.356l-.244 1.622l38.755 30.023l2.685.268c24.659-22.774 38.875-56.282 38.875-96.027'/%3E%3Cpath fill='%2334a853' d='M130.55 261.1c35.248 0 64.839-11.605 86.453-31.622l-41.196-31.913c-11.024 7.688-25.82 13.055-45.257 13.055c-34.523 0-63.824-22.773-74.269-54.25l-1.531.13l-40.298 31.187l-.527 1.465C35.393 231.798 79.49 261.1 130.55 261.1'/%3E%3Cpath fill='%23fbbc05' d='M56.281 156.37c-2.756-8.123-4.351-16.827-4.351-25.82c0-8.994 1.595-17.697 4.206-25.82l-.073-1.73L15.26 71.312l-1.335.635C5.077 89.644 0 109.517 0 130.55s5.077 40.905 13.925 58.602z'/%3E%3Cpath fill='%23eb4335' d='M130.55 50.479c24.514 0 41.05 10.589 50.479 19.438l36.844-35.974C195.245 12.91 165.798 0 130.55 0C79.49 0 35.393 29.301 13.925 71.947l42.211 32.783c10.59-31.477 39.891-54.251 74.414-54.251'/%3E%3C/svg%3E","w":false,"dark":false},
+"gbp":{"n":"Google Business Profile","u":"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' width='256' height='262' viewBox='0 0 256 262'%3E%3Cpath fill='%234285f4' d='M255.878 133.451c0-10.734-.871-18.567-2.756-26.69H130.55v48.448h71.947c-1.45 12.04-9.283 30.172-26.69 42.356l-.244 1.622l38.755 30.023l2.685.268c24.659-22.774 38.875-56.282 38.875-96.027'/%3E%3Cpath fill='%2334a853' d='M130.55 261.1c35.248 0 64.839-11.605 86.453-31.622l-41.196-31.913c-11.024 7.688-25.82 13.055-45.257 13.055c-34.523 0-63.824-22.773-74.269-54.25l-1.531.13l-40.298 31.187l-.527 1.465C35.393 231.798 79.49 261.1 130.55 261.1'/%3E%3Cpath fill='%23fbbc05' d='M56.281 156.37c-2.756-8.123-4.351-16.827-4.351-25.82c0-8.994 1.595-17.697 4.206-25.82l-.073-1.73L15.26 71.312l-1.335.635C5.077 89.644 0 109.517 0 130.55s5.077 40.905 13.925 58.602z'/%3E%3Cpath fill='%23eb4335' d='M130.55 50.479c24.514 0 41.05 10.589 50.479 19.438l36.844-35.974C195.245 12.91 165.798 0 130.55 0C79.49 0 35.393 29.301 13.925 71.947l42.211 32.783c10.59-31.477 39.891-54.251 74.414-54.251'/%3E%3C/svg%3E","w":false,"dark":false},
+"gsc":{"n":"Search Console","u":"data:image/svg+xml,%3Csvg width='24' height='24' fill='%23458CF5' role='img' viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg'%3E%3Ctitle%3EGoogle Search Console%3C/title%3E%3Cpath d='M8.548 1.156L6.832 2.872v1.682h1.716zm0 3.398v.035H6.832v-.035H3.386L0 7.844v3.577h2.826V8.94c0-.525.429-.954.954-.954h16.476c.525 0 .954.43.954.954v2.48h2.754V7.844l-3.386-3.29H17.3v.035h-1.717v-.035zm7.035 0H17.3V2.872l-1.717-1.716zM8.679 1.188V2.84h6.773V1.188zm11.471 7.07a.834.834 0 00-.132.01l-.543.002c-5.216.014-10.432-.008-15.648.01-.435-.063-.794.436-.716.883v2.264h17.812c-.016-.888.045-1.782-.034-2.666-.104-.342-.427-.502-.739-.502zm-15.422.634a.689.698 0 01.689.698.689.698 0 01-.689.697.689.698 0 01-.688-.697.689.698 0 01.688-.698zm2.134 0a.689.698 0 01.689.698.689.698 0 01-.689.697.689.698 0 01-.688-.697.689.698 0 01.688-.698zM.036 11.645v9.156c0 1.05.858 1.908 1.907 1.908h.883V11.645zm21.174 0v11.064h.882c1.05 0 1.908-.858 1.908-1.908v-9.156zM4.057 13.133v6.85h6.137v-6.85zm13.243.021v3.777l-1.708.977-1.708-.977v-3.758a4.006 4.006 0 000 7.23v2.441h3.457v-2.442a4.006 4.006 0 00-.041-7.248zm-13.243 8.26v1.43h7.925v-1.43z'/%3E%3C/svg%3E","w":false,"dark":false},
+"gdrive":{"n":"Google Drive","u":"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' width='256' height='238' viewBox='0 0 256 238'%3E%3Cdefs%3E%3ClinearGradient id='SVGjzk6ueva' x1='86.924%25' x2='7.63%25' y1='94.294%25' y2='45.952%25'%3E%3Cstop offset='9%25' stop-color='%23ffe921'/%3E%3Cstop offset='100%25' stop-color='%23fec700'/%3E%3C/linearGradient%3E%3ClinearGradient id='SVGb0f7AcFJ' x1='99.538%25' x2='23.437%25' y1='93.901%25' y2='54.033%25'%3E%3Cstop offset='15%25' stop-color='%23a9a8ff'/%3E%3Cstop offset='33%25' stop-color='%236d97ff'/%3E%3Cstop offset='48%25' stop-color='%233186ff'/%3E%3C/linearGradient%3E%3ClinearGradient id='SVGxMwz6dYk' x1='87.128%25' x2='-.639%25' y1='51.518%25' y2='93.078%25'%3E%3Cstop offset='55%25' stop-color='%230ebc5f'/%3E%3Cstop offset='85%25' stop-color='%2378c9ff'/%3E%3C/linearGradient%3E%3Cpath id='SVGAiIt3btS' d='M77.303 29.27c22.531-39.026 78.863-39.027 101.394 0l69.373 120.158c22.531 39.027-5.633 87.81-50.698 87.81H58.628c-45.065 0-73.23-48.783-50.698-87.81z'/%3E%3C/defs%3E%3Cmask id='SVG6FLXsceq' fill='%23fff'%3E%3Cuse href='%23SVGAiIt3btS'/%3E%3C/mask%3E%3Cg mask='url(%23SVG6FLXsceq)'%3E%3Cpath fill='url(%23SVGjzk6ueva)' d='M341.719 295.937H200.166l-29.293-50.735l70.777-122.589z' transform='translate(-42.87 -58.67)'/%3E%3Cpath fill='url(%23SVGb0f7AcFJ)' d='m0 295.916l100.069-173.325v.003l-29.282 50.723h58.57l70.783 122.596l-200.138.001z' transform='translate(-42.87 -58.67)'/%3E%3Cpath fill='url(%23SVGxMwz6dYk)' d='m170.881 0l70.781 122.6l-29.286 50.726H70.812z' transform='translate(-42.87 -58.67)'/%3E%3C/g%3E%3C/svg%3E","w":false,"dark":false},
+"gsheets":{"n":"Google Sheets","u":"data:image/svg+xml,%3Csvg width='24' height='24' fill='%2334A853' role='img' viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg'%3E%3Ctitle%3EGoogle Sheets%3C/title%3E%3Cpath d='M11.318 12.545H7.91v-1.909h3.41v1.91zM14.728 0v6h6l-6-6zm1.363 10.636h-3.41v1.91h3.41v-1.91zm0 3.273h-3.41v1.91h3.41v-1.91zM20.727 6.5v15.864c0 .904-.732 1.636-1.636 1.636H4.909a1.636 1.636 0 0 1-1.636-1.636V1.636C3.273.732 4.005 0 4.909 0h9.318v6.5h6.5zm-3.273 2.773H6.545v7.909h10.91v-7.91zm-6.136 4.636H7.91v1.91h3.41v-1.91z'/%3E%3C/svg%3E","w":false,"dark":false},
+"gplay":{"n":"Google Play","u":"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' width='256' height='283' viewBox='0 0 256 283'%3E%3Cpath fill='%23ea4335' d='M119.553 134.916L1.06 259.061a32.14 32.14 0 0 0 47.062 19.071l133.327-75.934z'/%3E%3Cpath fill='%23fbbc04' d='M239.37 113.814L181.715 80.79l-64.898 56.95l65.162 64.28l57.216-32.67a31.345 31.345 0 0 0 0-55.537z'/%3E%3Cpath fill='%234285f4' d='M1.06 23.487A30.6 30.6 0 0 0 0 31.61v219.327a32.3 32.3 0 0 0 1.06 8.124l122.555-120.966z'/%3E%3Cpath fill='%2334a853' d='m120.436 141.274l61.278-60.483L48.564 4.503A32.85 32.85 0 0 0 32.051 0C17.644-.028 4.978 9.534 1.06 23.399z'/%3E%3C/svg%3E","w":false,"dark":false},
+"samcart":{"n":"SamCart","u":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAI4AAAAeCAMAAADNRdZ5AAAAkFBMVEX////+/v79/f38/Pz6+vrw8PDQ0NCxsbGWlpYphdcChvoAiv0AhPp2dnZZXF4EgPEFaL5GRkYbPl0pKSkSK0AfHRwcHBwbGxsaGhoYGx4ZGRkTGx4NGyIeGBUYGBgXFxsXFxcXFxARGBscFRMWFhgWFhYWFRsWFhIVFRUVFRMbEg4UFBQQFRoTExISEhIPDw/eBrkLAAAHPklEQVR42r1Xi3qrrBZEE5U/iRc0IKISEktLwcv7v90ZsnteIX5NjDcYZ2YNq8QsyxLWl/XGLYsZzPdql0U/tDcf2gLfdrkr9z4g5vtbq3mel0nN6+qPYRDz7xEewtrPwLF9UNyK/Q/ONA2L/12n3fvXwBe/rl+DEIv/FBy96/6wSvzBWZZf9/s1TlweUGqaONTz+zp9Siwteyc2+X+x/PM1ytl7P0zzvfmvbtrpdxy11/pDeA7T0Tw3f3D0axoh0TS1DaAMt9s17rZVKmM/IZjigZFTbv/gWD37n/sbyzLd7QXbG5FU2rpPwNkkS5Jc/sEZnxFL277e9Bw16LnU9eV2aSc/PvZJbr21MvJJS+asskZvrCyrToauYiJ+BSccTrEN5ah5VdIuCGelVaErizwvSqWlkZvpKtwkdlkx5lzHqs7ajjHNSkLyqmKdCfBOc2vuXt6b+nKpmw3M3OKPdhrv/TYvPRjSfUlOJ0JOpAjBWpadzoScc0bPpBMFSQtXZQTnMqY5zXCJFLuyLvAyI+cEf1m12b0rziRJSFaxlFAhK3IqWUGSXLyfwPDMKbDTXK9N034bkHNrXmCnae7TdG9A2fplvTTOVfFufM65ULI6p/E3OWc5OTMX5y/igCRJzyzH7kzOadlbw2mc5T0TFZrnuOX9ZHE60cNhmCIe5Tq+XYrHGN/AztTW1+v1Brf4e6ub9j6+sdSXuvWPYVZBWkxS4M2rgqqdZaChoDQnKcZnylEgOFEmKqDLwDrHO6dZMAc0wGG3dVVeGFuQU5pTWqSAkFBhK1wlSUFL2TOAslpsG8Qal/vteq3BChS6+7eFLoB3vd3aaXo9HSydp4QJrQ6hnQTlOYMUGu8OOJspsS+VEZgeluQbVyE7ESY7sFRwF+zBDbNVmpBy10rgdc4ksgM2oS5UtVAvNxsCWhAT5vv1couIYJm6aWJlvbe6bl/L8i37QxfJKe+c6XclO+jSBbObXRRnzBpENKLbpe27hKSV7XencpJUoTwlCTtcz+0hggY5JXf6sMABOJZHAzDHpXaGpafcWPWG85rvdY1i+ldPsa4uYCeCurSbH6dN95HYM/SwMhiMQqUT2qqjwvRM2pKklO+93jpMoOQuRShOpIwi5jvqa5f9bmyWELcJpxDDsD11B8bMhT6C2gUD4Zs8hDuI+X201wigvt7gIXDyRw/kaqVcsbKH3tAEwqR5JTYoUiIdd6kcS0jCLKZNaRABJX5KSA/ITtGUlBqqFia+NOJUmZRkQex806EvEkKNqJK0wAFCxDEg0xqB0oOdAVZGedexwLEBEr5uNU7BysuzP5SRsipQTxhmBxclx4yud9DtxKyBWFQ753SXpkQH4+QRlZEURgWJTmtrREiTzGmJyYNEQVEVKgSEcggqtb1TGbA3jcqKVr5g9uubkjpuwBRPtdOXn0IX4ECjVZWjkisoVAQrgtlslWSkU65ME6qERCCAQcud3AV0KqOImd6xPsam5oC7OXLRGbWjNEEnVC+ckGpTKlZW0Bu6DGJWFDqIuf4DFD9RLdipvt7XcRnhZG03aZ3jqHfagfVOHT3mKGJlaYu56WHQQ3GEDCIfAkSxAgNZpdHALZFBRWTVQS0JaQjttyqSdxwG7c57kegPrhGDw9f0ds7lzUq0dASFrW6GQy1fVjhe4g17s2MWGoqMFJ0wO69SlAg7ZAmXS5hC9TBYbBc2lBHgCKDPKo1F5qiyrYqhbfghuzzBAwoFRgrBxQ7LMGSz2VGSscHwy9o2cMv18q/e63cqxhDaRu9Hp/ctS4uqcx1YrnqWgB9alZgsRQxrF72zmy2YDumK9OPGUlSWRhFmKSnKiuYn0oU8ritliWUBlqO4imtus73YDEcoM85KCXamYZSjHVokzts+0ThxyVom76eHe1iOFff8HiSWSghljFWCKjpH8Zgq05TGNTL0uGBD7/Z3FJU27hB+51Maoyq+TDxG5J3j1QqrhdIH2gal8wQ6n/Mj5s6+3tvWT8uApSGmcd3cx+ePntp2/p4mb3brQMU5rqEFlw4mzGLZx0UYakXLEsoP27sAwBwquq3L4AasvHEJw0oAdXsjuwJTQj8qs5jCUK+I7cHeq8DeI5YyxBgcYFthXnoBohZLFuLxMcST0/fyo2BkYRx6A/QXSKAAszr8Bi27YrTkOnYKG+7CqAy9Rkxl1dGy08EFGXuKisfGA9nAKKWVMH0XnxboKDYnY6XvoqOxe4lWPkSHUrq/4JPH+jOvflg9Otc74Nznn/FpPrkR0wVUVjMti5uEH9t2Mnpavx4zuo17AMgPw9lm/3oOXo/jl1+a66UxfvDP6XGswnu5Dp+G8xrH4fk0+zI8hyamDeAs0zD8Lko89vnDcPhyeL58zcMyvTx6nbvi0zpv89e87OswfxrOIXj8t+bH+gFunvTLiddr9nr9lqDt59PemZ4+9D/PCUb2Xkk/OL/My9c4//7O8/4lPwrnf6CymyHGJL5yAAAAAElFTkSuQmCC","w":true,"dark":true},
+"mailerlite":{"n":"MailerLite","u":"data:image/png;base64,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","w":true,"dark":false},
+"printify":{"n":"Printify","u":"data:image/png;base64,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","w":true,"dark":false},
+"spiral":{"n":"Spiral","u":"data:image/png;base64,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","w":true,"dark":false},
+"stripe":{"n":"Stripe","u":"data:image/svg+xml,%3Csvg width='24' height='24' fill='%23635BFF' role='img' viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg'%3E%3Ctitle%3EStripe%3C/title%3E%3Cpath d='M13.976 9.15c-2.172-.806-3.356-1.426-3.356-2.409 0-.831.683-1.305 1.901-1.305 2.227 0 4.515.858 6.09 1.631l.89-5.494C18.252.975 15.697 0 12.165 0 9.667 0 7.589.654 6.104 1.872 4.56 3.147 3.757 4.992 3.757 7.218c0 4.039 2.467 5.76 6.476 7.219 2.585.92 3.445 1.574 3.445 2.583 0 .98-.84 1.545-2.354 1.545-1.875 0-4.965-.921-6.99-2.109l-.9 5.555C5.175 22.99 8.385 24 11.714 24c2.641 0 4.843-.624 6.328-1.813 1.664-1.305 2.525-3.236 2.525-5.732 0-4.128-2.524-5.851-6.594-7.305h.003z'/%3E%3C/svg%3E","w":false,"dark":false},
+"paypal":{"n":"PayPal","u":"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' width='256' height='302' viewBox='0 0 256 302'%3E%3Cpath fill='%2327346a' d='M217.168 23.507C203.234 7.625 178.046.816 145.823.816h-93.52A13.39 13.39 0 0 0 39.076 12.11L.136 259.077c-.774 4.87 2.997 9.28 7.933 9.28h57.736l14.5-91.971l-.45 2.88c1.033-6.501 6.593-11.296 13.177-11.296h27.436c53.898 0 96.101-21.892 108.429-85.221c.366-1.873.683-3.696.957-5.477q-2.334-1.236 0 0c3.671-23.407-.025-39.34-12.686-53.765'/%3E%3Cpath fill='%2327346a' d='M102.397 68.84a11.7 11.7 0 0 1 5.053-1.14h73.318c8.682 0 16.78.565 24.18 1.756a102 102 0 0 1 6.177 1.182a90 90 0 0 1 8.59 2.347c3.638 1.215 7.026 2.63 10.14 4.287c3.67-23.416-.026-39.34-12.687-53.765C203.226 7.625 178.046.816 145.823.816H52.295C45.71.816 40.108 5.61 39.076 12.11L.136 259.068c-.774 4.878 2.997 9.282 7.925 9.282h57.744L95.888 77.58a11.72 11.72 0 0 1 6.509-8.74'/%3E%3Cpath fill='%232790c3' d='M228.897 82.749c-12.328 63.32-54.53 85.221-108.429 85.221H93.024c-6.584 0-12.145 4.795-13.168 11.296L61.817 293.621c-.674 4.262 2.622 8.124 6.934 8.124h48.67a11.71 11.71 0 0 0 11.563-9.88l.474-2.48l9.173-58.136l.591-3.213a11.71 11.71 0 0 1 11.562-9.88h7.284c47.147 0 84.064-19.154 94.852-74.55c4.503-23.15 2.173-42.478-9.739-56.054c-3.613-4.112-8.1-7.508-13.327-10.28c-.283 1.79-.59 3.604-.957 5.477'/%3E%3Cpath fill='%231f264f' d='M216.952 72.128a90 90 0 0 0-5.818-1.49a110 110 0 0 0-6.177-1.174c-7.408-1.199-15.5-1.765-24.19-1.765h-73.309a11.6 11.6 0 0 0-5.053 1.149a11.68 11.68 0 0 0-6.51 8.74l-15.582 98.798l-.45 2.88c1.025-6.501 6.585-11.296 13.17-11.296h27.444c53.898 0 96.1-21.892 108.428-85.221c.367-1.873.675-3.688.958-5.477q-4.682-2.47-10.14-4.279a83 83 0 0 0-2.77-.865'/%3E%3C/svg%3E","w":false,"dark":false},
+"square":{"n":"Square","u":"data:image/svg+xml,%3Csvg width='24' height='24' fill='%23111111' role='img' viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg'%3E%3Ctitle%3ESquare%3C/title%3E%3Cpath d='M4.01 0A4.01 4.01 0 000 4.01v15.98c0 2.21 1.8 4 4.01 4.01h15.98C22.2 24 24 22.2 24 19.99V4A4.01 4.01 0 0019.99 0H4zm1.62 4.36h12.74c.7 0 1.26.57 1.26 1.27v12.74c0 .7-.56 1.27-1.26 1.27H5.63c-.7 0-1.26-.57-1.26-1.27V5.63a1.27 1.27 0 011.26-1.27zm3.83 4.35a.73.73 0 00-.73.73v5.09c0 .4.32.72.72.72h5.1a.73.73 0 00.73-.72V9.44a.73.73 0 00-.73-.73h-5.1Z'/%3E%3C/svg%3E","w":false,"dark":false},
+"resend":{"n":"Resend","u":"data:image/svg+xml,%3Csvg width='24' height='24' fill='%23000000' role='img' viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg'%3E%3Ctitle%3EResend%3C/title%3E%3Cpath d='M14.679 0c4.648 0 7.413 2.765 7.413 6.434s-2.765 6.434-7.413 6.434H12.33L24 24h-8.245l-8.88-8.44c-.636-.588-.93-1.273-.93-1.86 0-.831.587-1.565 1.713-1.883l4.574-1.224c1.737-.465 2.936-1.81 2.936-3.572 0-2.153-1.761-3.4-3.939-3.4H0V0z'/%3E%3C/svg%3E","w":false,"dark":false},
+"shopify":{"n":"Shopify","u":"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' width='256' height='292' viewBox='0 0 256 292'%3E%3Cpath fill='%2395bf46' d='M223.774 57.34c-.201-1.46-1.48-2.268-2.537-2.357a19614 19614 0 0 0-23.383-1.743s-15.507-15.395-17.209-17.099c-1.703-1.703-5.029-1.185-6.32-.805c-.19.056-3.388 1.043-8.678 2.68c-5.18-14.906-14.322-28.604-30.405-28.604c-.444 0-.901.018-1.358.044C129.31 3.407 123.644.779 118.75.779c-37.465 0-55.364 46.835-60.976 70.635c-14.558 4.511-24.9 7.718-26.221 8.133c-8.126 2.549-8.383 2.805-9.45 10.462C21.3 95.806.038 260.235.038 260.235l165.678 31.042l89.77-19.42S223.973 58.8 223.775 57.34M156.49 40.848l-14.019 4.339c.005-.988.01-1.96.01-3.023c0-9.264-1.286-16.723-3.349-22.636c8.287 1.04 13.806 10.469 17.358 21.32m-27.638-19.483c2.304 5.773 3.802 14.058 3.802 25.238c0 .572-.005 1.095-.01 1.624c-9.117 2.824-19.024 5.89-28.953 8.966c5.575-21.516 16.025-31.908 25.161-35.828m-11.131-10.537c1.617 0 3.246.549 4.805 1.622c-12.007 5.65-24.877 19.88-30.312 48.297l-22.886 7.088C75.694 46.16 90.81 10.828 117.72 10.828'/%3E%3Cpath fill='%235e8e3e' d='M221.237 54.983a19614 19614 0 0 0-23.383-1.743s-15.507-15.395-17.209-17.099c-.637-.634-1.496-.959-2.394-1.099l-12.527 256.233l89.762-19.418S223.972 58.8 223.774 57.34c-.201-1.46-1.48-2.268-2.537-2.357'/%3E%3Cpath fill='%23fff' d='m135.242 104.585l-11.069 32.926s-9.698-5.176-21.586-5.176c-17.428 0-18.305 10.937-18.305 13.693c0 15.038 39.2 20.8 39.2 56.024c0 27.713-17.577 45.558-41.277 45.558c-28.44 0-42.984-17.7-42.984-17.7l7.615-25.16s14.95 12.835 27.565 12.835c8.243 0 11.596-6.49 11.596-11.232c0-19.616-32.16-20.491-32.16-52.724c0-27.129 19.472-53.382 58.778-53.382c15.145 0 22.627 4.338 22.627 4.338'/%3E%3C/svg%3E","w":false,"dark":false},
+"make":{"n":"Make","u":"data:image/svg+xml,%3Csvg width='24' height='24' fill='%236D00CC' role='img' viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg'%3E%3Ctitle%3EMake%3C/title%3E%3Cpath d='M13.38 3.498c-.27 0-.511.19-.566.465L9.85 18.986a.578.578 0 0 0 .453.678l4.095.826a.58.58 0 0 0 .682-.455l2.963-15.021a.578.578 0 0 0-.453-.678l-4.096-.826a.589.589 0 0 0-.113-.012zm-5.876.098a.576.576 0 0 0-.516.318L.062 17.697a.575.575 0 0 0 .256.774l3.733 1.877a.578.578 0 0 0 .775-.258l6.926-13.781a.577.577 0 0 0-.256-.776L7.762 3.658a.571.571 0 0 0-.258-.062zm11.74.115a.576.576 0 0 0-.576.576v15.426c0 .318.258.578.576.578h4.178a.58.58 0 0 0 .578-.578V4.287a.578.578 0 0 0-.578-.576Z'/%3E%3C/svg%3E","w":false,"dark":false},
+"instagram":{"n":"Instagram","u":"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' width='256' height='256' viewBox='0 0 256 256'%3E%3Cpath fill='%230a0a08' d='M128 23.064c34.177 0 38.225.13 51.722.745c12.48.57 19.258 2.655 23.769 4.408c5.974 2.322 10.238 5.096 14.717 9.575s7.253 8.743 9.575 14.717c1.753 4.511 3.838 11.289 4.408 23.768c.615 13.498.745 17.546.745 51.723s-.13 38.226-.745 51.723c-.57 12.48-2.655 19.257-4.408 23.768c-2.322 5.974-5.096 10.239-9.575 14.718s-8.743 7.253-14.717 9.574c-4.511 1.753-11.289 3.839-23.769 4.408c-13.495.616-17.543.746-51.722.746s-38.228-.13-51.723-.746c-12.48-.57-19.257-2.655-23.768-4.408c-5.974-2.321-10.239-5.095-14.718-9.574c-4.479-4.48-7.253-8.744-9.574-14.718c-1.753-4.51-3.839-11.288-4.408-23.768c-.616-13.497-.746-17.545-.746-51.723s.13-38.225.746-51.722c.57-12.48 2.655-19.258 4.408-23.769c2.321-5.974 5.095-10.238 9.574-14.717c4.48-4.48 8.744-7.253 14.718-9.575c4.51-1.753 11.288-3.838 23.768-4.408c13.497-.615 17.545-.745 51.723-.745M128 0C93.237 0 88.878.147 75.226.77c-13.625.622-22.93 2.786-31.071 5.95c-8.418 3.271-15.556 7.648-22.672 14.764S9.991 35.738 6.72 44.155C3.555 52.297 1.392 61.602.77 75.226C.147 88.878 0 93.237 0 128s.147 39.122.77 52.774c.622 13.625 2.785 22.93 5.95 31.071c3.27 8.417 7.647 15.556 14.763 22.672s14.254 11.492 22.672 14.763c8.142 3.165 17.446 5.328 31.07 5.95c13.653.623 18.012.77 52.775.77s39.122-.147 52.774-.77c13.624-.622 22.929-2.785 31.07-5.95c8.418-3.27 15.556-7.647 22.672-14.763s11.493-14.254 14.764-22.672c3.164-8.142 5.328-17.446 5.95-31.07c.623-13.653.77-18.012.77-52.775s-.147-39.122-.77-52.774c-.622-13.624-2.786-22.929-5.95-31.07c-3.271-8.418-7.648-15.556-14.764-22.672S220.262 9.99 211.845 6.72c-8.142-3.164-17.447-5.328-31.071-5.95C167.122.147 162.763 0 128 0m0 62.27c-36.302 0-65.73 29.43-65.73 65.73s29.428 65.73 65.73 65.73c36.301 0 65.73-29.428 65.73-65.73c0-36.301-29.429-65.73-65.73-65.73m0 108.397c-23.564 0-42.667-19.103-42.667-42.667S104.436 85.333 128 85.333s42.667 19.103 42.667 42.667s-19.103 42.667-42.667 42.667m83.686-110.994c0 8.484-6.876 15.36-15.36 15.36s-15.36-6.876-15.36-15.36s6.877-15.36 15.36-15.36s15.36 6.877 15.36 15.36'/%3E%3C/svg%3E","w":false,"dark":false},
+"facebook":{"n":"Facebook","u":"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' width='256' height='256' viewBox='0 0 256 256'%3E%3Cpath fill='%231877f2' d='M256 128C256 57.308 198.692 0 128 0S0 57.308 0 128c0 63.888 46.808 116.843 108 126.445V165H75.5v-37H108V99.8c0-32.08 19.11-49.8 48.348-49.8C170.352 50 185 52.5 185 52.5V84h-16.14C152.959 84 148 93.867 148 103.99V128h35.5l-5.675 37H148v89.445c61.192-9.602 108-62.556 108-126.445'/%3E%3Cpath fill='%23fff' d='m177.825 165l5.675-37H148v-24.01C148 93.866 152.959 84 168.86 84H185V52.5S170.352 50 156.347 50C127.11 50 108 67.72 108 99.8V128H75.5v37H108v89.445A129 129 0 0 0 128 256a129 129 0 0 0 20-1.555V165z'/%3E%3C/svg%3E","w":false,"dark":false},
+"meta":{"n":"Meta Pixel","u":"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' width='256' height='171' viewBox='0 0 256 171'%3E%3Cdefs%3E%3ClinearGradient id='SVGYeLhubCc' x1='13.878%25' x2='89.144%25' y1='55.934%25' y2='58.694%25'%3E%3Cstop offset='0%25' stop-color='%230064e1'/%3E%3Cstop offset='40%25' stop-color='%230064e1'/%3E%3Cstop offset='83%25' stop-color='%230073ee'/%3E%3Cstop offset='100%25' stop-color='%230082fb'/%3E%3C/linearGradient%3E%3ClinearGradient id='SVGll66Sdsg' x1='54.315%25' x2='54.315%25' y1='82.782%25' y2='39.307%25'%3E%3Cstop offset='0%25' stop-color='%230082fb'/%3E%3Cstop offset='100%25' stop-color='%230064e0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='%230081fb' d='M27.651 112.136c0 9.775 2.146 17.28 4.95 21.82c3.677 5.947 9.16 8.466 14.751 8.466c7.211 0 13.808-1.79 26.52-19.372c10.185-14.092 22.186-33.874 30.26-46.275l13.675-21.01c9.499-14.591 20.493-30.811 33.1-41.806C161.196 4.985 172.298 0 183.47 0c18.758 0 36.625 10.87 50.3 31.257C248.735 53.584 256 81.707 256 110.729c0 17.253-3.4 29.93-9.187 39.946c-5.591 9.686-16.488 19.363-34.818 19.363v-27.616c15.695 0 19.612-14.422 19.612-30.927c0-23.52-5.484-49.623-17.564-68.273c-8.574-13.23-19.684-21.313-31.907-21.313c-13.22 0-23.859 9.97-35.815 27.75c-6.356 9.445-12.882 20.956-20.208 33.944l-8.066 14.289c-16.203 28.728-20.307 35.271-28.408 46.07c-14.2 18.91-26.324 26.076-42.287 26.076c-18.935 0-30.91-8.2-38.325-20.556C2.973 139.413 0 126.202 0 111.148z'/%3E%3Cpath fill='url(%23SVGYeLhubCc)' d='M21.802 33.206C34.48 13.666 52.774 0 73.757 0C85.91 0 97.99 3.597 110.605 13.897c13.798 11.261 28.505 29.805 46.853 60.368l6.58 10.967c15.881 26.459 24.917 40.07 30.205 46.49c6.802 8.243 11.565 10.7 17.752 10.7c15.695 0 19.612-14.422 19.612-30.927l24.393-.766c0 17.253-3.4 29.93-9.187 39.946c-5.591 9.686-16.488 19.363-34.818 19.363c-11.395 0-21.49-2.475-32.654-13.007c-8.582-8.083-18.615-22.443-26.334-35.352l-22.96-38.352C118.528 64.08 107.96 49.73 101.845 43.23c-6.578-6.988-15.036-15.428-28.532-15.428c-10.923 0-20.2 7.666-27.963 19.39z'/%3E%3Cpath fill='url(%23SVGll66Sdsg)' d='M73.312 27.802c-10.923 0-20.2 7.666-27.963 19.39c-10.976 16.568-17.698 41.245-17.698 64.944c0 9.775 2.146 17.28 4.95 21.82L9.027 149.482C2.973 139.413 0 126.202 0 111.148C0 83.772 7.514 55.24 21.802 33.206C34.48 13.666 52.774 0 73.757 0z'/%3E%3C/svg%3E","w":false,"dark":false},
+"pinterest":{"n":"Pinterest","u":"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' width='256' height='256' viewBox='0 0 256 256'%3E%3Cpath fill='%23cb1f27' d='M0 128.002c0 52.414 31.518 97.442 76.619 117.239c-.36-8.938-.064-19.668 2.228-29.393c2.461-10.391 16.47-69.748 16.47-69.748s-4.089-8.173-4.089-20.252c0-18.969 10.994-33.136 24.686-33.136c11.643 0 17.268 8.745 17.268 19.217c0 11.704-7.465 29.211-11.304 45.426c-3.207 13.578 6.808 24.653 20.203 24.653c24.252 0 40.586-31.149 40.586-68.055c0-28.054-18.895-49.052-53.262-49.052c-38.828 0-63.017 28.956-63.017 61.3c0 11.152 3.288 19.016 8.438 25.106c2.368 2.797 2.697 3.922 1.84 7.134c-.614 2.355-2.024 8.025-2.608 10.272c-.852 3.242-3.479 4.401-6.409 3.204c-17.884-7.301-26.213-26.886-26.213-48.902c0-36.361 30.666-79.961 91.482-79.961c48.87 0 81.035 35.364 81.035 73.325c0 50.213-27.916 87.726-69.066 87.726c-13.819 0-26.818-7.47-31.271-15.955c0 0-7.431 29.492-9.005 35.187c-2.714 9.869-8.026 19.733-12.883 27.421a127.9 127.9 0 0 0 36.277 5.249c70.684 0 127.996-57.309 127.996-128.005C256.001 57.309 198.689 0 128.005 0C57.314 0 0 57.309 0 128.002'/%3E%3C/svg%3E","w":false,"dark":false},
+"tiktok":{"n":"TikTok","u":"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' width='256' height='290' viewBox='0 0 256 290'%3E%3Cpath fill='%23ff004f' d='M189.72 104.421c18.678 13.345 41.56 21.197 66.273 21.197v-47.53a67 67 0 0 1-13.918-1.456v37.413c-24.711 0-47.59-7.851-66.272-21.195v96.996c0 48.523-39.356 87.855-87.9 87.855c-18.113 0-34.949-5.473-48.934-14.86c15.962 16.313 38.222 26.432 62.848 26.432c48.548 0 87.905-39.332 87.905-87.857v-96.995zm17.17-47.952c-9.546-10.423-15.814-23.893-17.17-38.785v-6.113h-13.189c3.32 18.927 14.644 35.097 30.358 44.898M69.673 225.607a40 40 0 0 1-8.203-24.33c0-22.192 18.001-40.186 40.21-40.186a40.3 40.3 0 0 1 12.197 1.883v-48.593c-4.61-.631-9.262-.9-13.912-.801v37.822a40.3 40.3 0 0 0-12.203-1.882c-22.208 0-40.208 17.992-40.208 40.187c0 15.694 8.997 29.281 22.119 35.9'/%3E%3Cpath d='M175.803 92.849c18.683 13.344 41.56 21.195 66.272 21.195V76.631c-13.794-2.937-26.005-10.141-35.186-20.162c-15.715-9.802-27.038-25.972-30.358-44.898h-34.643v189.843c-.079 22.132-18.049 40.052-40.21 40.052c-13.058 0-24.66-6.221-32.007-15.86c-13.12-6.618-22.118-20.206-22.118-35.898c0-22.193 18-40.187 40.208-40.187c4.255 0 8.356.662 12.203 1.882v-37.822c-47.692.985-86.047 39.933-86.047 87.834c0 23.912 9.551 45.589 25.053 61.428c13.985 9.385 30.82 14.86 48.934 14.86c48.545 0 87.9-39.335 87.9-87.857z'/%3E%3Cpath fill='%2300f2ea' d='M242.075 76.63V66.516a66.3 66.3 0 0 1-35.186-10.047a66.47 66.47 0 0 0 35.186 20.163M176.53 11.57a68 68 0 0 1-.728-5.457V0h-47.834v189.845c-.076 22.13-18.046 40.05-40.208 40.05a40.06 40.06 0 0 1-18.09-4.287c7.347 9.637 18.949 15.857 32.007 15.857c22.16 0 40.132-17.918 40.21-40.05V11.571zM99.966 113.58v-10.769a89 89 0 0 0-12.061-.818C39.355 101.993 0 141.327 0 189.845c0 30.419 15.467 57.227 38.971 72.996c-15.502-15.838-25.053-37.516-25.053-61.427c0-47.9 38.354-86.848 86.048-87.833'/%3E%3C/svg%3E","w":false,"dark":false},
+"skool":{"n":"Skool","u":"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' width='24' height='24' fill='none'%3E %3Cpath fill-rule='evenodd' clip-rule='evenodd' d='M20.838 21.25H23.748H23.758C24.028 21.25 24.278 21.11 24.408 20.88C24.538 20.65 24.538 20.36 24.408 20.13L20.658 13.5701L24.338 8.96997C24.518 8.74997 24.548 8.44005 24.428 8.18005C24.298 7.92005 24.038 7.75 23.748 7.75H20.748C20.208 7.75 19.678 8.01007 19.348 8.45007L16.948 11.65C16.898 11.71 16.828 11.75 16.748 11.75H16.498V3.5C16.498 3.09 16.158 2.75 15.748 2.75H12.748C12.338 2.75 11.998 3.09 11.998 3.5V20.5C11.998 20.91 12.338 21.25 12.748 21.25H15.748C16.158 21.25 16.498 20.91 16.498 20.5V15.75H16.658C16.738 15.75 16.828 15.8 16.868 15.88L19.308 20.3301C19.608 20.9001 20.198 21.25 20.838 21.25ZM16.658 14.25H15.748C15.338 14.25 14.998 14.59 14.998 15V19.75H13.498V4.25H14.998V12.5C14.998 12.91 15.338 13.25 15.748 13.25H16.748C17.288 13.25 17.818 12.99 18.148 12.55L20.548 9.34998C20.598 9.28998 20.668 9.25 20.748 9.25H22.188L19.168 13.03C18.968 13.27 18.948 13.6 19.098 13.87L22.458 19.75H20.838C20.758 19.75 20.668 19.7 20.628 19.62L18.188 15.17C17.888 14.6 17.298 14.25 16.658 14.25ZM1.35744 19.86C2.28744 20.42 4.48744 21.25 6.24744 21.25L6.26744 21.23C8.37744 21.23 11.5174 19.8901 11.5174 16.2001C11.5174 13.9129 9.27262 13.0695 7.62502 12.4504L7.59744 12.4401C7.02744 12.2301 6.08744 11.8801 5.97744 11.6801C5.99744 11.6001 6.02744 11.56 6.12744 11.52C6.73744 11.29 8.20744 11.72 8.86744 12.12C9.16744 12.3 9.54744 12.25 9.78744 12.01L11.2874 10.51C11.5574 10.24 11.5774 9.8 11.3274 9.5C11.2674 9.43 9.80744 7.72998 6.75744 7.72998C3.17744 7.72998 1.35744 9.30002 1.35744 12.4C1.35744 14.79 3.57744 15.6101 5.19744 16.2001C5.24234 16.2173 5.28898 16.2351 5.33688 16.2533C5.92916 16.479 6.71567 16.7787 6.81744 17.01C6.82744 17.03 6.81744 17.0901 6.77744 17.1901C6.76744 17.2201 6.74744 17.26 6.62744 17.29C5.90744 17.51 4.12744 16.8501 3.32744 16.3101C3.14744 16.1901 2.92744 16.1601 2.71744 16.2101C2.50744 16.2701 2.33744 16.41 2.23744 16.6L1.07744 18.88C0.897442 19.23 1.01744 19.66 1.35744 19.86ZM6.24744 19.75C5.13744 19.75 3.69744 19.31 2.75744 18.89L2.74744 18.9L3.21744 17.99C4.27744 18.52 5.91744 19.08 7.04744 18.75C7.56744 18.6 7.94744 18.2701 8.14744 17.8101C8.35744 17.3201 8.36744 16.8601 8.18744 16.4401C7.81744 15.6001 6.78744 15.2201 5.69744 14.8201C3.97744 14.1901 2.84744 13.6801 2.84744 12.4301C2.84744 10.1801 3.97744 9.26001 6.74744 9.26001C8.16744 9.26001 9.11744 9.70005 9.64744 10.05L9.10744 10.5901C8.17744 10.1701 6.63744 9.73002 5.57744 10.15C5.03744 10.36 4.67744 10.76 4.52744 11.3C4.11744 12.77 5.74744 13.38 7.05744 13.87C8.77744 14.51 9.99744 15.05 9.99744 16.22C9.99744 19.01 7.54744 19.75 6.24744 19.75Z' fill='currentColor'%3E%3C/path%3E %3C/svg%3E","w":false,"dark":false},
+"canva":{"n":"Canva","u":"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' width='128' height='128' viewBox='0 0 128 128'%3E%3Cg fill='%2300c4cc'%3E%3Cpath d='M59.39.152c-.484.051-1.995.23-3.328.387c-5.374.613-11.468 2.227-16.816 4.48C19.891 13.106 5.324 30.849 1.305 51.2C.359 56.04.129 58.418.129 64c0 7.195.715 12.16 2.61 18.434c6.195 20.53 22.323 36.632 42.906 42.851c6.195 1.871 11.187 2.586 18.355 2.586c7.195 0 12.16-.715 18.434-2.61c20.53-6.195 36.632-22.323 42.851-42.906c1.871-6.195 2.586-11.187 2.586-18.355c0-3.047-.152-6.527-.332-7.809c-2.074-14.796-8.168-27.238-18.328-37.402C99.07 8.703 86.68 2.586 72.19.512c-1.996-.282-11.238-.54-12.8-.36m-20.863 40.32c1.36.41 1.996.794 2.918 1.715c1.793 1.82 2.203 2.817 2.203 5.555c0 2.051-.078 2.434-.691 3.508c-1.18 1.996-3.918 3.84-5.812 3.89c-1.333.028-1.278-.562.18-2.097c1.945-2.023 2.226-2.79 2.226-5.813c-.024-2.917-.383-3.914-1.739-4.734c-1.128-.691-2.355-.64-4.148.203c-4.66 2.23-9.703 9.653-11.672 17.258c-2.613 10.137 2.02 18.25 9.649 16.867c2.226-.41 6.425-2.558 8.246-4.25c1.508-1.379 1.508-1.406 1.66-3.12c.336-3.587 2.867-7.169 6.25-8.833c1.558-.77 1.945-.844 4.043-.844c1.996 0 2.457.102 3.43.637c3.097 1.77 2.457 5.89-.895 5.89c-1.945 0-2.945-1-1.535-1.534c1.383-.512.867-2.434-.742-2.868c-1.895-.488-4.047.793-5.403 3.25c-1.64 2.97-1.715 6.504-.156 8.114c1.512 1.613 3.406.336 4.867-3.329c.766-1.867 1.867-2.867 3.149-2.867c1.125 0 1.332.692.843 2.793c-.718 3.25-.23 4.094 1.793 3.098c.664-.309 1.766-1.023 2.43-1.535l1.254-1l.848-4.43c.922-4.965 1.277-5.633 3.172-5.988c1.82-.336 2.23.562 1.562 3.402l-.36 1.59l1.333-1.36c3.148-3.226 7.015-4.812 8.347-3.48c.715.715.637 1.613-.386 4.785c-.485 1.512-1.153 3.895-1.457 5.25c-.461 2.047-.489 2.535-.23 2.868c.82.972 3.327-.028 5.554-2.204l1.305-1.277l.156-2.844c.152-3.277.457-4.453 1.328-5.504c.82-.972 2.305-1.687 3.098-1.484c.793.207.793.973.078 3.227c-1 3.097-.895 10.238.129 10.238c.41 0 2.507-2.2 3.84-4.043l.996-1.36l-.793-.816c-1.383-1.46-1.715-2.406-1.715-4.789c0-1.738.129-2.379.562-3.227c.719-1.328 1.844-2.3 3.176-2.687c1.406-.434 3.148.281 3.863 1.562c.719 1.305.54 4.223-.383 6.223l-.664 1.457h.895c1.23 0 1.715-.305 3.918-2.379c1.152-1.101 2.484-2.05 3.48-2.511c3.918-1.84 8.528-.895 9.293 1.921c.64 2.254-.765 3.84-3.226 3.66c-1.766-.128-2.098-.59-1.074-1.456c1.843-1.54 0-3.508-2.637-2.793c-1.434.386-3.047 1.996-3.89 3.867c-1.692 3.738-.794 8.14 1.636 8.14c.973 0 2.691-1.921 3.355-3.789c.793-2.152 2.457-3.507 3.711-3.02c.692.255.743.946.309 3.122c-.488 2.383-.563 4.61-.18 5.633c.153.382.614 1.101 1.051 1.586c.816.921.844 1.254.152 1.691c-.332.23-.77.129-1.843-.46c-1.485-.77-2.766-2.153-3.227-3.458l-.281-.766l-1.024.766c-.59.41-1.511.871-2.047 1.023c-2.125.563-4.738-.894-5.964-3.351c-.489-.95-.641-3.738-.282-4.813c.204-.59.204-.59-.617-.18c-.433.231-1.355.485-2.07.563c-1.18.13-1.36.258-2.535 1.742c-1.664 2.07-4.61 4.864-5.813 5.454c-2.558 1.277-3.402.918-4.07-1.72l-.461-1.765l-1.102.973c-1.406 1.23-4.222 2.715-5.836 3.074c-1.535.332-3.175-.156-3.84-1.18c-.995-1.535-.663-4.785.922-9.164c1.176-3.25.333-3.3-2.636-.203c-2.203 2.328-3.149 3.992-3.762 6.578c-.64 2.688-1.41 3.66-3.148 4.07c-1.051.231-1.54-.41-1.332-1.816l.152-1.129l-.973.668c-1.383.946-3.125 1.817-4.328 2.149s-2.789-.024-3.172-.692c-.691-1.175-.691-1.175-1.765-.332c-2.332 1.895-5.66 1.356-7.348-1.152l-.54-.793l-1.687 1.562c-4.867 4.454-10.957 6.45-15.464 5.067c-5.735-1.738-8.907-6.656-8.856-13.746c.024-7.117 3.172-14.617 8.473-20.172c2.996-3.125 5.812-4.969 8.68-5.66c2.07-.512 3.328-.485 5.296.129zm0 0'/%3E%3Cpath d='M90.418 58.676c-.563.562-.356 2.816.36 4.25c.359.742.742 1.332.87 1.332c.102 0 .332-.59.512-1.309c.64-2.66-.512-5.504-1.742-4.273m0 0'/%3E%3C/g%3E%3C/svg%3E","w":false,"dark":false},
+"nextjs":{"n":"Next.js","u":"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' width='256' height='256' viewBox='0 0 256 256'%3E%3Cdefs%3E%3ClinearGradient id='SVGrDou6dwg' x1='55.633%25' x2='83.228%25' y1='56.385%25' y2='96.08%25'%3E%3Cstop offset='0%25' stop-color='%23fff'/%3E%3Cstop offset='100%25' stop-color='%23fff' stop-opacity='0'/%3E%3C/linearGradient%3E%3ClinearGradient id='SVG9onTObtB' x1='50%25' x2='49.953%25' y1='0%25' y2='73.438%25'%3E%3Cstop offset='0%25' stop-color='%23fff'/%3E%3Cstop offset='100%25' stop-color='%23fff' stop-opacity='0'/%3E%3C/linearGradient%3E%3Ccircle id='SVGN5eQqeMK' cx='128' cy='128' r='128'/%3E%3C/defs%3E%3Cmask id='SVGMX2wGdvm' fill='%23fff'%3E%3Cuse href='%23SVGN5eQqeMK'/%3E%3C/mask%3E%3Cg mask='url(%23SVGMX2wGdvm)'%3E%3Ccircle cx='128' cy='128' r='128'/%3E%3Cpath fill='url(%23SVGrDou6dwg)' d='M212.634 224.028L98.335 76.8H76.8v102.357h17.228V98.68L199.11 234.446a128 128 0 0 0 13.524-10.418'/%3E%3Cpath fill='url(%23SVG9onTObtB)' d='M163.556 76.8h17.067v102.4h-17.067z'/%3E%3C/g%3E%3C/svg%3E","w":false,"dark":false},
+"react":{"n":"React","u":"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' width='256' height='228' viewBox='0 0 256 228'%3E%3Cpath fill='%2300d8ff' d='M210.483 73.824a172 172 0 0 0-8.24-2.597c.465-1.9.893-3.777 1.273-5.621c6.238-30.281 2.16-54.676-11.769-62.708c-13.355-7.7-35.196.329-57.254 19.526a171 171 0 0 0-6.375 5.848a156 156 0 0 0-4.241-3.917C100.759 3.829 77.587-4.822 63.673 3.233C50.33 10.957 46.379 33.89 51.995 62.588a171 171 0 0 0 1.892 8.48c-3.28.932-6.445 1.924-9.474 2.98C17.309 83.498 0 98.307 0 113.668c0 15.865 18.582 31.778 46.812 41.427a146 146 0 0 0 6.921 2.165a168 168 0 0 0-2.01 9.138c-5.354 28.2-1.173 50.591 12.134 58.266c13.744 7.926 36.812-.22 59.273-19.855a146 146 0 0 0 5.342-4.923a168 168 0 0 0 6.92 6.314c21.758 18.722 43.246 26.282 56.54 18.586c13.731-7.949 18.194-32.003 12.4-61.268a145 145 0 0 0-1.535-6.842c1.62-.48 3.21-.974 4.76-1.488c29.348-9.723 48.443-25.443 48.443-41.52c0-15.417-17.868-30.326-45.517-39.844m-6.365 70.984q-2.102.694-4.3 1.345c-3.24-10.257-7.612-21.163-12.963-32.432c5.106-11 9.31-21.767 12.459-31.957c2.619.758 5.16 1.557 7.61 2.4c23.69 8.156 38.14 20.213 38.14 29.504c0 9.896-15.606 22.743-40.946 31.14m-10.514 20.834c2.562 12.94 2.927 24.64 1.23 33.787c-1.524 8.219-4.59 13.698-8.382 15.893c-8.067 4.67-25.32-1.4-43.927-17.412a157 157 0 0 1-6.437-5.87c7.214-7.889 14.423-17.06 21.459-27.246c12.376-1.098 24.068-2.894 34.671-5.345q.785 3.162 1.386 6.193M87.276 214.515c-7.882 2.783-14.16 2.863-17.955.675c-8.075-4.657-11.432-22.636-6.853-46.752a157 157 0 0 1 1.869-8.499c10.486 2.32 22.093 3.988 34.498 4.994c7.084 9.967 14.501 19.128 21.976 27.15a135 135 0 0 1-4.877 4.492c-9.933 8.682-19.886 14.842-28.658 17.94M50.35 144.747c-12.483-4.267-22.792-9.812-29.858-15.863c-6.35-5.437-9.555-10.836-9.555-15.216c0-9.322 13.897-21.212 37.076-29.293c2.813-.98 5.757-1.905 8.812-2.773c3.204 10.42 7.406 21.315 12.477 32.332c-5.137 11.18-9.399 22.249-12.634 32.792a135 135 0 0 1-6.318-1.979m12.378-84.26c-4.811-24.587-1.616-43.134 6.425-47.789c8.564-4.958 27.502 2.111 47.463 19.835a144 144 0 0 1 3.841 3.545c-7.438 7.987-14.787 17.08-21.808 26.988c-12.04 1.116-23.565 2.908-34.161 5.309a160 160 0 0 1-1.76-7.887m110.427 27.268a348 348 0 0 0-7.785-12.803c8.168 1.033 15.994 2.404 23.343 4.08c-2.206 7.072-4.956 14.465-8.193 22.045a381 381 0 0 0-7.365-13.322m-45.032-43.861c5.044 5.465 10.096 11.566 15.065 18.186a322 322 0 0 0-30.257-.006c4.974-6.559 10.069-12.652 15.192-18.18M82.802 87.83a323 323 0 0 0-7.227 13.238c-3.184-7.553-5.909-14.98-8.134-22.152c7.304-1.634 15.093-2.97 23.209-3.984a322 322 0 0 0-7.848 12.897m8.081 65.352c-8.385-.936-16.291-2.203-23.593-3.793c2.26-7.3 5.045-14.885 8.298-22.6a321 321 0 0 0 7.257 13.246c2.594 4.48 5.28 8.868 8.038 13.147m37.542 31.03c-5.184-5.592-10.354-11.779-15.403-18.433c4.902.192 9.899.29 14.978.29c5.218 0 10.376-.117 15.453-.343c-4.985 6.774-10.018 12.97-15.028 18.486m52.198-57.817c3.422 7.8 6.306 15.345 8.596 22.52c-7.422 1.694-15.436 3.058-23.88 4.071a382 382 0 0 0 7.859-13.026a347 347 0 0 0 7.425-13.565m-16.898 8.101a359 359 0 0 1-12.281 19.815a329 329 0 0 1-23.444.823c-7.967 0-15.716-.248-23.178-.732a310 310 0 0 1-12.513-19.846h.001a307 307 0 0 1-10.923-20.627a310 310 0 0 1 10.89-20.637l-.001.001a307 307 0 0 1 12.413-19.761c7.613-.576 15.42-.876 23.31-.876H128c7.926 0 15.743.303 23.354.883a329 329 0 0 1 12.335 19.695a359 359 0 0 1 11.036 20.54a330 330 0 0 1-11 20.722m22.56-122.124c8.572 4.944 11.906 24.881 6.52 51.026q-.518 2.504-1.15 5.09c-10.622-2.452-22.155-4.275-34.23-5.408c-7.034-10.017-14.323-19.124-21.64-27.008a161 161 0 0 1 5.888-5.4c18.9-16.447 36.564-22.941 44.612-18.3M128 90.808c12.625 0 22.86 10.235 22.86 22.86s-10.235 22.86-22.86 22.86s-22.86-10.235-22.86-22.86s10.235-22.86 22.86-22.86'/%3E%3C/svg%3E","w":false,"dark":false},
+"fastapi":{"n":"FastAPI","u":"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' width='256' height='256' viewBox='0 0 256 256'%3E%3Cpath fill='%23009688' d='M128 0C57.33 0 0 57.33 0 128s57.33 128 128 128s128-57.33 128-128S198.67 0 128 0m-6.67 230.605v-80.288H76.699l64.128-124.922v80.288h42.966z'/%3E%3C/svg%3E","w":false,"dark":false},
+"nodejs":{"n":"Node.js","u":"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' width='256' height='289' viewBox='0 0 256 289'%3E%3Cpath fill='%23539e43' d='M128 288.464c-3.975 0-7.685-1.06-11.13-2.915l-35.247-20.936c-5.3-2.915-2.65-3.975-1.06-4.505c7.155-2.385 8.48-2.915 15.9-7.156c.796-.53 1.856-.265 2.65.265l27.032 16.166c1.06.53 2.385.53 3.18 0l105.74-61.217c1.06-.53 1.59-1.59 1.59-2.915V83.08c0-1.325-.53-2.385-1.59-2.915l-105.74-60.953c-1.06-.53-2.385-.53-3.18 0L20.405 80.166c-1.06.53-1.59 1.855-1.59 2.915v122.17c0 1.06.53 2.385 1.59 2.915l28.887 16.695c15.636 7.95 25.44-1.325 25.44-10.6V93.68c0-1.59 1.326-3.18 3.181-3.18h13.516c1.59 0 3.18 1.325 3.18 3.18v120.58c0 20.936-11.396 33.126-31.272 33.126c-6.095 0-10.865 0-24.38-6.625l-27.827-15.9C4.24 220.885 0 213.465 0 205.515V83.346C0 75.396 4.24 67.976 11.13 64L116.87 2.783c6.625-3.71 15.635-3.71 22.26 0L244.87 64C251.76 67.975 256 75.395 256 83.346v122.17c0 7.95-4.24 15.37-11.13 19.345L139.13 286.08c-3.445 1.59-7.42 2.385-11.13 2.385m32.596-84.009c-46.377 0-55.917-21.2-55.917-39.221c0-1.59 1.325-3.18 3.18-3.18h13.78c1.59 0 2.916 1.06 2.916 2.65c2.12 14.045 8.215 20.936 36.306 20.936c22.261 0 31.802-5.035 31.802-16.96c0-6.891-2.65-11.926-37.367-15.372c-28.886-2.915-46.907-9.275-46.907-32.33c0-21.467 18.02-34.187 48.232-34.187c33.921 0 50.617 11.66 52.737 37.101q0 1.193-.795 2.385c-.53.53-1.325 1.06-2.12 1.06h-13.78c-1.326 0-2.65-1.06-2.916-2.385c-3.18-14.575-11.395-19.345-33.126-19.345c-24.38 0-27.296 8.48-27.296 14.84c0 7.686 3.445 10.07 36.306 14.31c32.597 4.24 47.967 10.336 47.967 33.127c-.265 23.321-19.345 36.571-53.002 36.571'/%3E%3C/svg%3E","w":false,"dark":false},
+"pwa":{"n":"PWA","u":"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' width='512' height='193' viewBox='0 0 512 193'%3E%3Cpath fill='%233d3d3d' d='m376.818 158.244l14.791-37.403h42.707l-20.267-56.739L439.397 0L512 192.769h-53.542l-12.407-34.525z'/%3E%3Cpath fill='%235a0fc8' d='M331.14 192.77L408.863 0l-51.528.001l-53.167 124.571L266.361.001h-39.607l-40.595 124.571l-28.629-56.764l-25.907 79.817l26.304 45.145h50.71L245.32 81.056l34.976 111.714z'/%3E%3Cpath fill='%233d3d3d' d='M48.912 126.595H80.65q14.421 0 25.683-3.22l8.208-25.287l22.94-70.674a56.5 56.5 0 0 0-5.986-7.858Q113.827 0 79.795 0H0v192.77h48.912zm42.01-82.247q6.901 6.945 6.901 18.59q0 11.733-6.069 18.611q-6.653 7.642-24.5 7.642H48.912V37.404h18.476q16.635 0 23.534 6.945'/%3E%3C/svg%3E","w":false,"dark":false},
+"chrome":{"n":"Chrome","u":"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' width='256' height='256' viewBox='0 0 256 256'%3E%3Cpath fill='%23fff' d='M128.003 199.216c39.335 0 71.221-31.888 71.221-71.223S167.338 56.77 128.003 56.77S56.78 88.658 56.78 127.993s31.887 71.223 71.222 71.223'/%3E%3Cpath fill='%23229342' d='M35.89 92.997Q27.92 79.192 17.154 64.02a127.98 127.98 0 0 0 110.857 191.981q17.671-24.785 23.996-35.74q12.148-21.042 31.423-60.251v-.015a63.993 63.993 0 0 1-110.857.017Q46.395 111.19 35.89 92.998'/%3E%3Cpath fill='%23fbc116' d='M128.008 255.996A127.97 127.97 0 0 0 256 127.997A128 128 0 0 0 238.837 64q-36.372-3.585-53.686-3.585q-19.632 0-57.152 3.585l-.014.01a63.99 63.99 0 0 1 55.444 31.987a63.99 63.99 0 0 1-.001 64.01z'/%3E%3Cpath fill='%231a73e8' d='M128.003 178.677c27.984 0 50.669-22.685 50.669-50.67s-22.685-50.67-50.67-50.67c-27.983 0-50.669 22.686-50.669 50.67s22.686 50.67 50.67 50.67'/%3E%3Cpath fill='%23e33b2e' d='M128.003 64.004H238.84a127.973 127.973 0 0 0-221.685.015l55.419 95.99l.015.008a63.993 63.993 0 0 1 55.415-96.014z'/%3E%3C/svg%3E","w":false,"dark":false},
+"edge":{"n":"Microsoft Edge","u":"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' width='256' height='256' viewBox='0 0 256 256'%3E%3Cdefs%3E%3CradialGradient id='SVGHFrboeCQ' cx='161.83' cy='788.401' r='95.38' gradientTransform='matrix(.9999 0 0 .9498 -4.622 -570.387)' gradientUnits='userSpaceOnUse'%3E%3Cstop offset='.72' stop-opacity='0'/%3E%3Cstop offset='.95' stop-opacity='.53'/%3E%3Cstop offset='1'/%3E%3C/radialGradient%3E%3CradialGradient id='SVGVG94vbPK' cx='-773.636' cy='746.715' r='143.24' gradientTransform='matrix(.15 -.9898 .8 .12 -410.718 -656.341)' gradientUnits='userSpaceOnUse'%3E%3Cstop offset='.76' stop-opacity='0'/%3E%3Cstop offset='.95' stop-opacity='.5'/%3E%3Cstop offset='1'/%3E%3C/radialGradient%3E%3CradialGradient id='SVGw2d8JdCl' cx='230.593' cy='-106.038' r='202.43' gradientTransform='matrix(-.04 .9998 -2.1299 -.07998 -190.775 -191.635)' gradientUnits='userSpaceOnUse'%3E%3Cstop offset='0' stop-color='%2335c1f1'/%3E%3Cstop offset='.11' stop-color='%2334c1ed'/%3E%3Cstop offset='.23' stop-color='%232fc2df'/%3E%3Cstop offset='.31' stop-color='%232bc3d2'/%3E%3Cstop offset='.67' stop-color='%2336c752'/%3E%3C/radialGradient%3E%3CradialGradient id='SVGIqWItcPR' cx='536.357' cy='-117.703' r='97.34' gradientTransform='matrix(.28 .9598 -.78 .23 -1.928 -410.318)' gradientUnits='userSpaceOnUse'%3E%3Cstop offset='0' stop-color='%2366eb6e'/%3E%3Cstop offset='1' stop-color='%2366eb6e' stop-opacity='0'/%3E%3C/radialGradient%3E%3ClinearGradient id='SVGktZSUcGK' x1='63.334' x2='241.617' y1='757.83' y2='757.83' gradientTransform='translate(-4.63 -580.81)' gradientUnits='userSpaceOnUse'%3E%3Cstop offset='0' stop-color='%230c59a4'/%3E%3Cstop offset='1' stop-color='%23114a8b'/%3E%3C/linearGradient%3E%3ClinearGradient id='SVGaPqZBebW' x1='157.401' x2='46.028' y1='680.556' y2='801.868' gradientTransform='translate(-4.63 -580.81)' gradientUnits='userSpaceOnUse'%3E%3Cstop offset='0' stop-color='%231b9de2'/%3E%3Cstop offset='.16' stop-color='%231595df'/%3E%3Cstop offset='.67' stop-color='%230680d7'/%3E%3Cstop offset='1' stop-color='%230078d4'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='url(%23SVGktZSUcGK)' d='M231 190.5c-3.4 1.8-6.9 3.4-10.5 4.7c-11.5 4.3-23.6 6.5-35.9 6.5c-47.3 0-88.5-32.5-88.5-74.3c.1-11.4 6.4-21.9 16.4-27.3c-42.8 1.8-53.8 46.4-53.8 72.5c0 73.9 68.1 81.4 82.8 81.4c7.9 0 19.8-2.3 27-4.6l1.3-.4c27.6-9.5 51-28.1 66.6-52.8c1.2-1.9.6-4.3-1.2-5.5c-1.3-.8-2.9-.9-4.2-.2'/%3E%3Cpath fill='url(%23SVGHFrboeCQ)' d='M231 190.5c-3.4 1.8-6.9 3.4-10.5 4.7c-11.5 4.3-23.6 6.5-35.9 6.5c-47.3 0-88.5-32.5-88.5-74.3c.1-11.4 6.4-21.9 16.4-27.3c-42.8 1.8-53.8 46.4-53.8 72.5c0 73.9 68.1 81.4 82.8 81.4c7.9 0 19.8-2.3 27-4.6l1.3-.4c27.6-9.5 51-28.1 66.6-52.8c1.2-1.9.6-4.3-1.2-5.5c-1.3-.8-2.9-.9-4.2-.2' opacity='.35'/%3E%3Cpath fill='url(%23SVGaPqZBebW)' d='M105.7 241.4c-8.9-5.5-16.6-12.8-22.7-21.3c-26.3-36-18.4-86.5 17.6-112.8c3.8-2.7 7.7-5.2 11.9-7.2c3.1-1.5 8.4-4.1 15.5-4c10.1.1 19.6 4.9 25.7 13c4 5.4 6.3 11.9 6.4 18.7c0-.2 24.5-79.6-80-79.6c-43.9 0-80 41.7-80 78.2c-.2 19.3 4 38.5 12.1 56c27.6 58.8 94.8 87.6 156.4 67.1c-21.1 6.6-44.1 3.7-62.9-8.1'/%3E%3Cpath fill='url(%23SVGVG94vbPK)' d='M105.7 241.4c-8.9-5.5-16.6-12.8-22.7-21.3c-26.3-36-18.4-86.5 17.6-112.8c3.8-2.7 7.7-5.2 11.9-7.2c3.1-1.5 8.4-4.1 15.5-4c10.1.1 19.6 4.9 25.7 13c4 5.4 6.3 11.9 6.4 18.7c0-.2 24.5-79.6-80-79.6c-43.9 0-80 41.7-80 78.2c-.2 19.3 4 38.5 12.1 56c27.6 58.8 94.8 87.6 156.4 67.1c-21.1 6.6-44.1 3.7-62.9-8.1' opacity='.41'/%3E%3Cpath fill='url(%23SVGw2d8JdCl)' d='M152.3 148.9c-.8 1-3.3 2.5-3.3 5.7c0 2.6 1.7 5.1 4.7 7.2c14.4 10 41.5 8.7 41.6 8.7c10.7 0 21.1-2.9 30.3-8.3c18.8-11 30.4-31.1 30.4-52.9c.3-22.4-8-37.3-11.3-43.9C223.5 23.9 177.7 0 128 0C58 0 1 56.2 0 126.2c.5-36.5 36.8-66 80-66c3.5 0 23.5.3 42 10.1c16.3 8.6 24.9 18.9 30.8 29.2c6.2 10.7 7.3 24.1 7.3 29.5c0 5.3-2.7 13.3-7.8 19.9'/%3E%3Cpath fill='url(%23SVGIqWItcPR)' d='M152.3 148.9c-.8 1-3.3 2.5-3.3 5.7c0 2.6 1.7 5.1 4.7 7.2c14.4 10 41.5 8.7 41.6 8.7c10.7 0 21.1-2.9 30.3-8.3c18.8-11 30.4-31.1 30.4-52.9c.3-22.4-8-37.3-11.3-43.9C223.5 23.9 177.7 0 128 0C58 0 1 56.2 0 126.2c.5-36.5 36.8-66 80-66c3.5 0 23.5.3 42 10.1c16.3 8.6 24.9 18.9 30.8 29.2c6.2 10.7 7.3 24.1 7.3 29.5c0 5.3-2.7 13.3-7.8 19.9'/%3E%3C/svg%3E","w":false,"dark":false}
+};
+const EXAMPLES = [
+{"id":"static","name":"Static website","sub":"A site with nothing to log into and nothing to store. Add the contact form only if you need messages.","groups":[{"g":"Build","n":[{"l":"claude","t":"Claude","j":"Writes the pages","s":""},{"l":"github","t":"GitHub","j":"Holds the code","s":""}]},{"g":"Hosting (pick one)","n":[{"l":"cfpages","t":"Cloudflare Pages","j":"Deploys from GitHub","s":""},{"l":"githubpages","t":"GitHub Pages","j":"Deploys from GitHub","s":""}]},{"g":"Domain","n":[{"l":"cloudflare","t":"Cloudflare","j":"DNS, CDN, HTTPS","s":""}]},{"g":"Contact form","n":[{"l":"workers","t":"Cloudflare Workers","j":"Receives the form","s":"optional"},{"l":"turnstile","t":"Turnstile","j":"Blocks bots","s":"optional"},{"l":"resend","t":"Resend","j":"Emails it to you","s":"optional"}]},{"g":"Get found","n":[{"l":"gsc","t":"Search Console","j":"Search listing","s":""},{"l":"analytics","t":"Web Analytics","j":"Visitor counts","s":"optional"}]}],"flow":[{"t":"Write","x":"Pages made and committed","l":["claude","github"]},{"t":"Deploy","x":"Host picks up the commit","l":["cfpages"]},{"t":"Serve","x":"Domain points at the host","l":["cloudflare"]},{"t":"Contact","x":"Form becomes an email","l":["workers","resend"]}]},
+{"id":"funnel","name":"Digital product funnel","sub":"One offer, one page, one checkout. Traffic comes in from social and buyers move to email.","groups":[{"g":"Traffic","n":[{"l":"instagram","t":"Instagram","j":"Posts and ads","s":""},{"l":"facebook","t":"Facebook","j":"Page and ads","s":""},{"l":"meta","t":"Meta Pixel","j":"Tracks what ad visitors do","s":"optional"}]},{"g":"Sales page","n":[{"l":"github","t":"GitHub","j":"Holds the code","s":""},{"l":"cfpages","t":"Cloudflare Pages","j":"Serves the page","s":""},{"l":"cloudflare","t":"Cloudflare","j":"Subdomain and DNS","s":""}]},{"g":"Checkout","n":[{"l":"samcart","t":"SamCart","j":"Order form and upsells","s":""}]},{"g":"Money (connected in SamCart)","n":[{"l":"stripe","t":"Stripe","j":"Cards, or SamPay (runs on Stripe)","s":"optional"},{"l":"paypal","t":"PayPal","j":"PayPal payments","s":"optional"}]},{"g":"Follow-up email","n":[{"l":"mailerlite","t":"MailerLite","j":"Email list and nurture sequence","s":""}]}],"flow":[{"t":"See","x":"Post or ad","l":["instagram","facebook"]},{"t":"Read","x":"Sales page","l":["cfpages"]},{"t":"Buy","x":"Checkout","l":["samcart"]},{"t":"Charge","x":"Processor takes the money","l":["stripe","paypal"]},{"t":"Follow up","x":"Email sequence","l":["mailerlite"]}]},
+{"id":"webapp","name":"Web app with database and sign-in","sub":"For anything with accounts and saved data.","groups":[{"g":"Build","n":[{"l":"claude","t":"Claude","j":"Writes the code","s":""},{"l":"github","t":"GitHub","j":"Holds the code","s":""}]},{"g":"Front end and server","n":[{"l":"nextjs","t":"Next.js","j":"Pages and server routes","s":"optional"},{"l":"nodejs","t":"Node.js","j":"Separate API server","s":"optional"}]},{"g":"Hosting and domain","n":[{"l":"railway","t":"Railway","j":"Runs the app, deploys on push","s":""},{"l":"cloudflare","t":"Cloudflare","j":"DNS and CDN","s":""}]},{"g":"Data","n":[{"l":"mongodb","t":"MongoDB Atlas","j":"Users and records","s":""}]},{"g":"Sign-in","n":[{"l":"google","t":"Google OAuth","j":"Sign in with Google","s":""}]},{"g":"Extras","n":[{"l":"resend","t":"Resend","j":"Account and notice email","s":"optional"},{"l":"gsc","t":"Search Console","j":"Search listing","s":""}]}],"flow":[{"t":"Visit","x":"Request reaches the domain","l":["cloudflare"]},{"t":"Run","x":"App serves the page","l":["railway","nextjs"]},{"t":"Sign in","x":"Identity check","l":["google"]},{"t":"Save","x":"Read and write data","l":["mongodb"]},{"t":"Notify","x":"Email the user","l":["resend"]}]},
+{"id":"pod","name":"Print-on-demand store","sub":"No inventory: the store takes the order and the printer ships it.","groups":[{"g":"Storefront and checkout","n":[{"l":"shopify","t":"Shopify","j":"Products, cart, payment","s":""}]},{"g":"Production","n":[{"l":"printify","t":"Printify","j":"Prints and ships each order","s":""}]},{"g":"Product images","n":[{"l":null,"t":"NASA image library","j":"Public space imagery source","s":""}]},{"g":"Automation","n":[{"l":"make","t":"Make","j":"Image to Printify to Shopify","s":"optional"}]},{"g":"Traffic","n":[{"l":"pinterest","t":"Pinterest","j":"Image pins","s":"optional"},{"l":"tiktok","t":"TikTok","j":"Video ads","s":"optional"},{"l":"facebook","t":"Facebook","j":"Video ads","s":"optional"},{"l":"gsc","t":"Search Console","j":"Submit sitemap","s":"optional"}]}],"flow":[{"t":"Source","x":"Pick an image","l":[]},{"t":"Publish","x":"Product created","l":["printify","shopify"]},{"t":"Promote","x":"Pins and ads","l":["pinterest","tiktok"]},{"t":"Buy","x":"Checkout","l":["shopify"]},{"t":"Ship","x":"Printer fulfills","l":["printify"]}]},
+{"id":"order","name":"Local business ordering site","sub":"A menu that takes pickup orders, payment and prints a kitchen ticket.","groups":[{"g":"Code and deploys","n":[{"l":"github","t":"GitHub","j":"One template repo per client copy","s":""}]},{"g":"Site and server","n":[{"l":"workers","t":"Cloudflare Workers","j":"Menu site and server code","s":""},{"l":"cloudflare","t":"Cloudflare","j":"Domain","s":""},{"l":"d1","t":"Cloudflare D1","j":"Order records, no duplicates","s":""}]},{"g":"Payments","n":[{"l":"square","t":"Square","j":"Menu, cards, kitchen ticket","s":""},{"l":"paypal","t":"PayPal","j":"PayPal and Venmo","s":""}]},{"g":"Notices","n":[{"l":"make","t":"Make","j":"Sends each order onward","s":""},{"l":"gsheets","t":"Google Sheets","j":"Live order sheet","s":""},{"l":"resend","t":"Resend","j":"Email confirmation","s":""}]},{"g":"Local search","n":[{"l":"gbp","t":"Google Business Profile","j":"Maps listing","s":""},{"l":"analytics","t":"Web Analytics","j":"Visitor counts","s":""}]}],"flow":[{"t":"Order","x":"Customer builds a cart","l":["workers"]},{"t":"Pay","x":"Card, PayPal or Venmo","l":["square","paypal"]},{"t":"Check","x":"Server rechecks prices, creates the order","l":["workers","square"]},{"t":"Record","x":"Order saved","l":["d1","gsheets"]},{"t":"Tell","x":"Ticket and email","l":["square","resend"]}]},
+{"id":"ai","name":"AI tool (bring your own key)","sub":"Each visitor pays their own AI provider, so you run no backend.","groups":[{"g":"Build","n":[{"l":"claude","t":"Claude","j":"Writes each tool","s":""},{"l":"github","t":"GitHub","j":"Holds the tools","s":""}]},{"g":"Hosting","n":[{"l":"workers","t":"Cloudflare Workers","j":"Static assets","s":""},{"l":"cloudflare","t":"Cloudflare","j":"Domain","s":""}]},{"g":"AI providers","n":[{"l":"anthropic","t":"Anthropic API","j":"Visitor's own key","s":""},{"l":"openrouter","t":"OpenRouter","j":"Visitor's own key","s":""}]},{"g":"Where data lives","n":[{"l":null,"t":"Visitor's browser","j":"No backend, no account","s":""}]},{"g":"Variant","n":[{"l":"workers","t":"API proxy Worker","j":"Proxy that keeps your own key secret","s":"optional"}]}],"flow":[{"t":"Open","x":"Visitor loads a tool","l":["workers"]},{"t":"Key","x":"Pastes own key","l":[]},{"t":"Ask","x":"Browser calls the provider","l":["anthropic","openrouter"]},{"t":"Result","x":"Shown in the page","l":[]}]},
+{"id":"android","name":"Android app (PWA on Google Play)","sub":"Build a web app once, then list it on Google Play.","groups":[{"g":"App","n":[{"l":"react","t":"React","j":"Screens","s":""},{"l":"pwa","t":"PWA","j":"Installable web app","s":""},{"l":null,"t":"IndexedDB","j":"Saved on the device","s":""}]},{"g":"Server","n":[{"l":"fastapi","t":"FastAPI","j":"API","s":""},{"l":"mongodb","t":"MongoDB Atlas","j":"Accounts and sync data","s":""},{"l":"railway","t":"Railway","j":"Runs the server","s":""}]},{"g":"Domain and code","n":[{"l":"cloudflare","t":"Cloudflare","j":"DNS and CDN","s":""},{"l":"github","t":"GitHub","j":"Holds the code","s":""}]},{"g":"Store","n":[{"l":"gplay","t":"Google Play","j":"Listing (packaged with PWABuilder)","s":""}]}],"flow":[{"t":"Build","x":"Web app","l":["react","fastapi"]},{"t":"Host","x":"Live on the web","l":["railway","cloudflare"]},{"t":"Install","x":"Works as a PWA","l":["pwa"]},{"t":"Package","x":"PWABuilder makes the .aab","l":[]},{"t":"Publish","x":"Play Console","l":["gplay"]}]},
+{"id":"ext","name":"Browser extension","sub":"Small, fast to build and no server to run.","groups":[{"g":"Build","n":[{"l":"claude","t":"Claude","j":"Writes the extension","s":""},{"l":"github","t":"GitHub","j":"Holds the code","s":""}]},{"g":"Runs in","n":[{"l":"chrome","t":"Chrome","j":"Extension host","s":""},{"l":"edge","t":"Microsoft Edge","j":"Extension host","s":""}]},{"g":"Storage","n":[{"l":null,"t":"Browser storage","j":"Settings and saved state","s":""}]},{"g":"Server","n":[{"l":null,"t":"No server","j":"None needed","s":""}]}],"flow":[{"t":"Write","x":"Manifest and scripts","l":["claude"]},{"t":"Zip","x":"Packaged folder","l":["github"]},{"t":"Load","x":"Load unpacked in developer mode","l":["chrome","edge"]},{"t":"Use","x":"One click or shortcut","l":[]}]},
+{"id":"social","name":"Content and social automation","sub":"Make the content once, schedule it, and let automation post it.","groups":[{"g":"Make it","n":[{"l":"claude","t":"Claude","j":"Writes captions","s":""},{"l":"canva","t":"Canva","j":"Layouts","s":""},{"l":"spiral","t":"Spiral","j":"Generated images and video","s":""}]},{"g":"Store and schedule","n":[{"l":"gdrive","t":"Google Drive","j":"Files","s":""},{"l":"gsheets","t":"Google Sheets","j":"Posting schedule","s":""}]},{"g":"Automation","n":[{"l":"make","t":"Make","j":"Queues posts","s":""}]},{"g":"Channels","n":[{"l":"facebook","t":"Facebook","j":"Pages and groups","s":""},{"l":"instagram","t":"Instagram","j":"Posts and carousels","s":""},{"l":"skool","t":"Skool","j":"Community","s":""}]}],"flow":[{"t":"Create","x":"Text and images","l":["claude","canva","spiral"]},{"t":"Plan","x":"Row per post","l":["gsheets","gdrive"]},{"t":"Queue","x":"Scenario runs daily","l":["make"]},{"t":"Post","x":"Goes live","l":["facebook"]},{"t":"Gather","x":"Audience joins","l":["skool"]}]}
+];
+/* Planner data, carried over from Stack It Up (limits checked 2026-11-14). */
+// type: auto = no separate signup | live = needs its own account or signup. layer: 0-4 (stack layer). risk/crit/unv/cost feed the limits card.
+const INTEGRATIONS = {
+  domain:   { label: "Domain registration (Cloudflare Registrar)", type: "auto", layer: 0, prep: null },
+  dns:      { label: "Cloudflare DNS, SSL, CDN, DDoS, free WAF", type: "auto", layer: 0, prep: null },
+  github:   { label: "GitHub account + repo", type: "live", layer: 0,
+              note: "CAPTCHA-gated signup if new account",
+              prep: "An email address to register with (can be the new custom one). No ID required." },
+  cfstatic: { label: "Cloudflare Workers Static Assets + Workers Builds (static hosting, GitHub auto-deploy)", type: "auto", layer: 0,
+              risk: "Free: 20,000 files per version, 25 MiB per file, 3,000 build minutes per month. Static asset requests are free and unlimited.",
+              prep: null },
+  webanalytics: { label: "Cloudflare Web Analytics", type: "auto", layer: 0, prep: null },
+  gbp:      { label: "Google Business Profile + Search Console", type: "live", layer: 0,
+              note: "Outside the hosting stack",
+              risk: "Not a hosting item. The site must list name, phone, service area, hours and services.",
+              prep: "Business name, address, phone, service area, hours and services. Google chooses the verification method." },
+
+  cfworker: { label: "Cloudflare Workers (backend logic, secrets, logs)", type: "auto", layer: 1,
+              risk: "Every form, API and webhook request counts toward Worker requests. API keys live in Worker secrets, never in the repo.",
+              prep: null },
+  cron:     { label: "Worker Cron Triggers (scheduled jobs)", type: "auto", layer: 1,
+              risk: "Free: 5 triggers per account, 10 ms CPU per invocation. A heavy job needs Workers Paid or Railway.",
+              prep: null },
+  workersai:{ label: "Workers AI (LLM inside Cloudflare)", type: "auto", layer: 1,
+              risk: "Free pool: 10,000 neurons per day, shared across all models, then $0.011 per 1,000 neurons. Large models burn it fast.",
+              cost: true, prep: null },
+
+  d1:       { label: "Cloudflare D1 (relational database)", type: "auto", layer: 2,
+              risk: "Free: 5 GB, 5M rows read per day, 100,000 rows written per day. At the daily limit, queries stop until you upgrade.",
+              unv: "Backup feature not verified.", prep: null },
+  kv:       { label: "Cloudflare KV (small saved settings and counters)", type: "auto", layer: 2,
+              risk: "Free: 1 GB stored, 100,000 reads per day, 1,000 writes per day. Built for values that are read often and changed rarely.",
+              prep: null },
+  r2:       { label: "Cloudflare R2 (file and image storage)", type: "auto", layer: 2,
+              risk: "Free: 10 GB, 1M writes/lists and 10M reads per month, free egress. Operations still count.",
+              prep: null },
+
+  turnstile:{ label: "Cloudflare Turnstile (bot protection)", type: "auto", layer: 3,
+              risk: "Free: unlimited requests, 20 widgets per account, 7 days of analytics. The cap matters only with many client sites on one account. Rate limiting on custom endpoints is a build item in the Worker.",
+              unv: "Custom-endpoint rate limiting not verified.", prep: null },
+  emailroute:{ label: "Cloudflare Email Routing (inbound forwarding)", type: "live", layer: 3,
+              note: "one verification click",
+              risk: "Forwarding only. It is not a mailbox. Unlimited addresses, free.",
+              prep: "Access to the inbox that will receive the forwarded mail. Cloudflare sends it one verification email." },
+  resend:   { label: "Resend (transactional email)", type: "live", layer: 3,
+              note: "account signup + API key",
+              risk: "Free: 3,000 per month, 100 per day, 1 domain. Sending pauses at the limit. Received emails count against the same quota. 100 per day is the real cap.",
+              prep: "An email address to register the account with. The sending domain must be on Cloudflare DNS." },
+  mailerlite:{ label: "MailerLite (newsletter and campaigns)", type: "live", layer: 3,
+              note: "account signup",
+              risk: "Limits not verified.", unv: "Limits not verified.",
+              prep: "An email address for the account, plus the sender name and address." },
+  supabase: { label: "Supabase Auth (public customer logins)", type: "live", layer: 3,
+              note: "account signup",
+              risk: "Free: 50,000 monthly active users, 500 MB database, 1 GB file storage, 5 GB bandwidth, 2 projects. Free projects pause after 1 week of inactivity; Pro removes the pause. Production risk for a client site.",
+              crit: true,
+              prep: "An email address to register with." },
+  oauth:    { label: "OAuth app registration (Google / social sign-in)", type: "live", layer: 3,
+              note: "one consent click",
+              prep: "Nothing beyond being logged into the relevant account." },
+  zerotrust:{ label: "Cloudflare Zero Trust (staff login gate)", type: "live", layer: 3,
+              note: "login method and access policy set during setup",
+              risk: "Free for up to 50 users. Fits staff access, not public customer logins.",
+              prep: "The email addresses of every staff member who needs access." },
+  stripe:   { label: "Stripe / PayPal (payments)", type: "live", layer: 3,
+              note: "Identity documents and bank linking at signup. Micro-deposit confirmation follows 1–2 business days later.", asyncTail: true,
+              risk: "The source chart covers Stripe Checkout only; PayPal was not checked. Fees were not checked.",
+              prep: "Government-issued photo ID, either ready for your webcam or as a clear photo saved on your device. SSN (individual) or EIN (business). Bank account and routing number." },
+  stripewh: { label: "Stripe webhook Worker (signature check + idempotency)", type: "auto", layer: 3,
+              risk: "Highest-risk gap. Verify the Stripe-Signature header against the raw body. Add idempotency checks so retries do not duplicate fulfillment. Neither is optional.",
+              crit: true, prep: null },
+  booking:  { label: "Booking and scheduling (hosted embed)", type: "live", layer: 3,
+              note: "vendor account signup",
+              risk: "Vendor limits not verified.", unv: "Vendor limits not verified.",
+              prep: "Services, durations, working hours and any deposit rules." },
+  aikey:    { label: "External LLM API key (stored as a Worker secret)", type: "live", layer: 3,
+              note: "console signup, one click",
+              risk: "Per-call API cost on the provider's plan.", cost: true,
+              prep: "An email address and a card on file if a paid tier is needed immediately." },
+  gwork:    { label: "Google Workspace (full mailboxes)", type: "live", layer: 3,
+              note: "ToS + billing click-through",
+              risk: "Paid. Price was not checked in the source chart.", cost: true,
+              prep: "Phone number for SMS/call verification. A card for billing (even if starting free tier)." },
+
+  mongo:    { label: "MongoDB Atlas M0 (document database)", type: "auto", layer: 4,
+              risk: "Free: 512 MB, up to 100 operations per second. Use only if the data is document-shaped or the app already uses Mongo. D1 covers most small-client data.",
+              unv: "Backup feature not verified.", prep: null },
+  railway:  { label: "Railway (persistent server)", type: "live", layer: 4,
+              note: "GitHub OAuth signup, one click",
+              risk: "After a one-time $5 trial credit, Hobby is $5 per month including $5 of usage. No permanent free tier. The only component here that forces a monthly bill.",
+              cost: true,
+              prep: "An existing GitHub account (created earlier in this setup). A payment method for the $5 per month plan." }
+};
+
+// group = heading in the checklist
+const FEATURES = [
+  { id: "static",   group: "Site and content", title: "Simple website (portfolio / brochure)", desc: "Pages only: no server code, accounts or database. Hosted online tools placed on a page (a scheduling widget, a newsletter signup) and tools that run in the visitor's browser still count as static. Anything that sends the site a submission does not; see the form options below.", integ: [] },
+  { id: "browser_tool", group: "Site and content", title: "Interactive tool in the page", desc: "Calculator, quiz or filter that runs in the visitor's browser and stores nothing. Counts as static.", integ: [] },
+  { id: "edit_simple", group: "Site and content", title: "Owner-editable content (simple)", desc: "Menu, hours or specials kept as files in the repo; every edit redeploys", integ: [] },
+  { id: "edit_admin", group: "Site and content", title: "Owner-editable content (admin screen)", desc: "Owner edits through a dashboard interface using a login", integ: ["cfworker","d1","zerotrust"] },
+  { id: "local",    group: "Site and content", title: "Local search presence", desc: "Show on Google Search and Maps", integ: ["gbp"] },
+
+  { id: "form",     group: "Capture and communicate", title: "Contact or quote request", desc: "Visitor sends a message and the owner is emailed", integ: ["cfworker","turnstile","resend"] },
+  { id: "records_form", group: "Capture and communicate", title: "Forms that save records", desc: "Applications, surveys or intake questionnaires whose submissions are stored and reviewed later", integ: ["cfworker","turnstile","d1"] },
+  { id: "newsletter", group: "Capture and communicate", title: "Newsletter and marketing email", desc: "Hosted signup form, lists and campaigns; the page itself stays static", integ: ["mailerlite"] },
+  { id: "booking",  group: "Capture and communicate", title: "Booking and scheduling", desc: "Hosted online tool for appointments and deposits; the page itself stays static", integ: ["booking"] },
+  { id: "abuse",    group: "Capture and communicate", title: "Abuse and bot protection", desc: "Stop floods, scrapers and brute force on forms and endpoints", integ: ["turnstile","cfworker"] },
+
+  { id: "store",    group: "Commerce", title: "Online store", desc: "Product listings, checkout, payments", integ: ["stripe","stripewh","cfworker","d1"] },
+  { id: "payments", group: "Commerce", title: "Accept payments / donations", desc: "One-time or recurring charges", integ: ["stripe","stripewh","cfworker","d1"] },
+
+  { id: "accounts", group: "Users and data", title: "User logins / accounts", desc: "Visitors can sign up and save data", integ: ["supabase","cfworker"] },
+  { id: "social",   group: "Users and data", title: "Google / social sign-in", desc: "Adds to user logins", integ: ["supabase","cfworker","oauth"] },
+  { id: "staff",    group: "Users and data", title: "Internal dashboard or tool (staff only)", desc: "Staff log in, view and edit data", integ: ["cfworker","d1","zerotrust"] },
+  { id: "uploads",  group: "Users and data", title: "File and image storage", desc: "Uploads, galleries, downloads", integ: ["r2","cfworker"] },
+  { id: "kv",       group: "Users and data", title: "Small saved settings and counters", desc: "Saves small values the site reads often, such as a visit counter or an on/off switch for a feature. Values change rarely.", integ: ["kv","cfworker"] },
+  { id: "docdb",    group: "Users and data", title: "Document-shaped data or an existing Mongo app", desc: "Flexible JSON records; D1 is the default for everything else", integ: ["mongo","cfworker"] },
+
+  { id: "ai",       group: "Automation and AI", title: "AI-powered features", desc: "Chat, intake or translation on the site, running on Workers AI", integ: ["workersai","cfworker"] },
+  { id: "ai_ext",   group: "Automation and AI", title: "AI via an external model API", desc: "A larger model than Workers AI; key stored as a Worker secret", integ: ["aikey","cfworker"] },
+  { id: "cron",     group: "Automation and AI", title: "Scheduled jobs", desc: "Reminders, nightly syncs, cleanup", integ: ["cron","cfworker"] },
+  { id: "backend",  group: "Automation and AI", title: "Custom backend logic", desc: "Server-side processing beyond static pages, at the edge", integ: ["cfworker"] },
+
+  { id: "server",   group: "Server", title: "Persistent server, websockets, long jobs, scrapers", desc: "A process that stays running. Forces a monthly bill.", integ: ["railway"] },
+];
+
+const COLORS = ['#1f5fd6','#0f8a6c','#b4461f','#7a3fc4','#8a6212','#c2366b'];
+const NS = 'http://www.w3.org/2000/svg';
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const STORE = 'byok.stack-atlas.';
+const get = k => { try { return localStorage.getItem(STORE + k); } catch (e) { return null; } };
+const set = (k, v) => { try { if (v == null) localStorage.removeItem(STORE + k); else localStorage.setItem(STORE + k, v); } catch (e) {} };
+
+/* ---------- planner ---------- */
+const state = { domain:'needs', email:'forward', github:'needs', features:new Set() };
+const LOGO_FOR = { domain:'cloudflare', dns:'cloudflare', github:'github', cfstatic:'workers', webanalytics:'analytics', gbp:'gbp', cfworker:'workers', cron:'workers', workersai:'workers', d1:'d1', kv:'cloudflare', r2:'cloudflare', turnstile:'turnstile', emailroute:'cloudflare', resend:'resend', mailerlite:'mailerlite', supabase:'supabase', oauth:'google', zerotrust:'cloudflare', stripe:'stripe', stripewh:'workers', booking:null, aikey:'anthropic', gwork:'google', mongo:'mongodb', railway:'railway' };
+const SHORT = { domain:'Domain', dns:'Cloudflare DNS', github:'GitHub', cfstatic:'Static hosting', webanalytics:'Web Analytics', gbp:'Google Business Profile', cfworker:'Cloudflare Workers', cron:'Cron Triggers', workersai:'Workers AI', d1:'Cloudflare D1', kv:'Cloudflare KV', r2:'Cloudflare R2', turnstile:'Turnstile', emailroute:'Email Routing', resend:'Resend', mailerlite:'MailerLite', supabase:'Supabase Auth', oauth:'OAuth app', zerotrust:'Zero Trust', stripe:'Stripe / PayPal', stripewh:'Payment webhook', booking:'Booking embed', aikey:'LLM API key', gwork:'Google Workspace', mongo:'MongoDB Atlas', railway:'Railway' };
+const JOB = { domain:'Your web address', dns:'DNS, HTTPS, CDN', github:'Holds the code', cfstatic:'Serves the pages', webanalytics:'Visitor counts', gbp:'Maps and search listing', cfworker:'Backend logic and secrets', cron:'Scheduled jobs', workersai:'AI inside Cloudflare', d1:'Database', kv:'Small saved values', r2:'Files and images', turnstile:'Blocks bots', emailroute:'Forwards mail', resend:'Sends app email', mailerlite:'Newsletter', supabase:'Customer logins', oauth:'Social sign-in', zerotrust:'Staff login gate', stripe:'Takes payments', stripewh:'Signature check, no repeats', booking:'Appointments', aikey:'Calls a larger model', gwork:'Full mailboxes', mongo:'Document database', railway:'Always-on server' };
+const LAYERS = ['Domain and code', 'Edge logic', 'Storage', 'Outside services', 'Server'];
+
+function computeIntegrations(){
+  const active = new Set(['dns']);
+  if (state.domain === 'needs') active.add('domain');
+  if (state.email === 'forward') active.add('emailroute');
+  if (state.email === 'mailbox') active.add('gwork');
+  if (state.features.size) ['github','cfstatic','webanalytics'].forEach(i => active.add(i));
+  state.features.forEach(id => { const f = FEATURES.find(x => x.id === id); if (f) f.integ.forEach(i => active.add(i)); });
+  const order = Object.keys(INTEGRATIONS);
+  return [...active].sort((a, b) => (INTEGRATIONS[a].layer - INTEGRATIONS[b].layer) || (order.indexOf(a) - order.indexOf(b)));
+}
+function resolve(id){
+  const i = Object.assign({}, INTEGRATIONS[id]);
+  if (id === 'github' && state.github === 'has'){ i.note = 'authorize access to the existing account'; i.prep = 'Be logged into the existing GitHub account.'; }
+  return i;
+}
+function setupSteps(ids){
+  const live = ids.filter(i => INTEGRATIONS[i].type === 'live');
+  const auto = ids.filter(i => INTEGRATIONS[i].type === 'auto');
+  const tail = ids.filter(i => INTEGRATIONS[i].asyncTail);
+  const s = [{t:'Gather', x:'Collect what each signup asks for', ids:[]}];
+  if (live.length) s.push({t:'Sign up', x:live.length + (live.length === 1 ? ' account' : ' accounts') + ' of its own', ids:live});
+  if (auto.length) s.push({t:'Set up', x:'No separate signup: inside Cloudflare or your repo', ids:auto});
+  if (tail.length) s.push({t:'Confirm later', x:'Micro-deposits land in 1-2 business days', ids:tail});
+  return s;
+}
+function planDiagram(){
+  const ids = computeIntegrations();
+  const groups = LAYERS.map((g, layer) => ({ g, n: ids.filter(i => INTEGRATIONS[i].layer === layer).map(i => ({ l: LOGO_FOR[i], t: SHORT[i], j: JOB[i], s: '' })) })).filter(g => g.n.length);
+  const flow = setupSteps(ids).map(s => ({ t:s.t, x:s.x, l:[...new Set(s.ids.map(i => LOGO_FOR[i]).filter(Boolean))].slice(0, 6) }));
+  return { name:'My stack', sub: ids.length + ' parts. Flow shows the setup order.', groups, flow };
+}
+function detailsHTML(){
+  const ids = computeIntegrations();
+  const list = (title, items) => items.length ? `<div class="box"><h3 class="mono">${title}</h3><ul>${items.join('')}</ul></div>` : '';
+  const gaps = [];
+  if (['supabase','d1','zerotrust','stripe','workersai'].some(t => ids.includes(t))){
+    if (ids.includes('stripe')) gaps.push('<li><b>Payment webhooks:</b> signature check plus idempotency. The webhook Worker must not ship without both.</li>');
+    gaps.push('<li><b>Authorization:</b> check role and ownership on every route, not just login.</li>', '<li><b>Input validation and rate limits:</b> on every endpoint that takes input.</li>', '<li><b>Secrets:</b> API keys live in Worker secrets, never in the repo.</li>');
+  }
+  return list('Required parts', ids.map(id => { const i = resolve(id); return `<li>${esc(i.label)}<br><span class="muted">${i.type === 'auto' ? 'No separate signup' : 'Own account or signup'}${i.note ? ' · ' + esc(i.note) : ''}</span></li>`; }))
+    + list('Free-tier limits and risks', ids.filter(id => INTEGRATIONS[id].risk).map(id => { const i = INTEGRATIONS[id]; return `<li><b>${esc(SHORT[id])}</b>${i.crit ? '<span class="tag">Production risk</span>' : ''}${i.unv ? '<span class="tag">Unverified</span>' : ''}${i.cost ? '<span class="tag">Cost</span>' : ''}<br>${esc(i.risk)}${i.unv && i.unv !== i.risk ? ' ' + esc(i.unv) : ''}</li>`; }))
+    + list('Production gaps to close before launch', gaps)
+    + list('What to have ready', ids.map(resolve).filter(i => i.prep).map(i => `<li><b>${esc(i.label)}</b><br>${esc(i.prep)}</li>`))
+    + `<button type="button" class="btn primary" id="copyplan">Copy my plan</button> <span class="muted" id="copied" role="status"></span><p class="muted">Limits checked 2026-11-14 and may change. Confirm on each vendor's page before you commit.</p>`;
+}
+function planText(){
+  const ids = computeIntegrations();
+  const feats = FEATURES.filter(f => state.features.has(f.id)).map(f => '- ' + f.title);
+  return ['STACK ATLAS: my plan', '', 'Starting point: domain ' + state.domain + ', email ' + state.email + ', GitHub ' + state.github, '', 'Functionality:', feats.join('\n') || '- (none yet)', '', 'Required parts (' + ids.length + '):']
+    .concat(ids.map(id => '- ' + INTEGRATIONS[id].label + (INTEGRATIONS[id].type === 'auto' ? ' [no separate signup]' : ' [needs signup]'))).join('\n');
+}
+
+/* ---------- diagrams ---------- */
+const svg = $('svg'), stage = $('stage');
+let source = 'plan', example = EXAMPLES[0], view = 'org', cur = null, box = null, vb = null;
+
+function el(tag, attrs, parent){
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function text(parent, x, y, str, size, fill, weight, anchor){
+  const t = el('text', {x, y, 'font-size':size, fill:fill||'#14181f', 'font-weight':weight||400, 'text-anchor':anchor||'start', 'font-family':'system-ui,-apple-system,Segoe UI,Roboto,sans-serif'}, parent);
+  t.textContent = str;
+  return t;
+}
+function wrap(str, max){
+  const out = [''];
+  for (const w of str.split(' ')){
+    const i = out.length - 1;
+    if (out[i] && (out[i] + ' ' + w).length > max) out.push(w);
+    else out[i] = out[i] ? out[i] + ' ' + w : w;
+  }
+  return out;
+}
+function logo(parent, key, x, y, w, h){
+  const L = LOGOS[key];
+  if (L.dark) el('rect', {x, y, width:w, height:h, rx:5, fill:'#171717'}, parent);
+  const pad = L.dark ? 4 : 0;
+  const i = el('image', {x:x+pad, y:y+pad, width:w-pad*2, height:h-pad*2, preserveAspectRatio:'xMidYMid meet'}, parent);
+  i.setAttribute('href', L.u);
+  const t = el('title', {}, i); t.textContent = L.n + ' logo';
+}
+const NW = 250;
+const nodeH = nd => {
+  const top = nd.l && LOGOS[nd.l].w ? 52 : 30;
+  return top + wrap(nd.j, 36).length * 15 + 16;
+};
+function node(g, nd, x, y, color){
+  const h = nodeH(nd), attrs = {x, y, width:NW, height:h, rx:10, fill:'#fff', stroke:color, 'stroke-width':1.6};
+  if (nd.s === 'planned') Object.assign(attrs, {'stroke-dasharray':'7 4', stroke:'#b26a00'});
+  if (nd.s === 'optional') Object.assign(attrs, {'stroke-dasharray':'2 4', 'stroke-linecap':'round'});
+  el('rect', attrs, g);
+  const L = nd.l && LOGOS[nd.l];
+  let ty;
+  if (L && L.w){
+    logo(g, nd.l, x+12, y+9, 112, 34);
+    if (nd.t !== L.n) text(g, x+132, y+31, nd.t, 13, '#14181f', 600);
+    ty = y + 61;
+  } else {
+    if (L) logo(g, nd.l, x+12, y+10, 28, 28);
+    else {
+      el('rect', {x:x+12, y:y+10, width:28, height:28, rx:7, fill:'#eef1f5'}, g);
+      text(g, x+26, y+29, nd.t.replace(/^(No |Visitor's )/,'').charAt(0).toUpperCase(), 14, '#5b6573', 700, 'middle');
+    }
+    text(g, x+50, y+28, nd.t, 14, '#14181f', 600);
+    ty = y + 52;
+  }
+  wrap(nd.j, 36).forEach((l, i) => text(g, x+12, ty + i*15, l, 12, '#5b6573'));
+  return h;
+}
+function pill(g, cx, cy, label, color, w){
+  const lines = wrap(label, 22), h = 20 + lines.length*17;
+  el('rect', {x:cx-w/2, y:cy-h/2, width:w, height:h, rx:h/2 > 20 ? 14 : h/2, fill:color}, g);
+  lines.forEach((l, i) => text(g, cx, cy - h/2 + 23 + i*17, l, 13.5, '#fff', 600, 'middle'));
+  return h;
+}
+function root(g, cx, cy){
+  const lines = wrap(cur.name, 20), h = 30 + lines.length*22;
+  el('rect', {x:cx-125, y:cy-h/2, width:250, height:h, rx:16, fill:'#14181f'}, g);
+  lines.forEach((l, i) => text(g, cx, cy - h/2 + 32 + i*22, l, 17, '#fff', 700, 'middle'));
+  return h;
+}
+const curve = (g, x1,y1,x2,y2,color) => el('path', {d:`M${x1} ${y1} C${(x1+x2)/2} ${y1} ${(x1+x2)/2} ${y2} ${x2} ${y2}`, fill:'none', stroke:color, 'stroke-width':2, opacity:.75}, g);
+const groupH = gr => gr.n.reduce((s, nd) => s + nodeH(nd) + 10, -10);
+
+const narrowScreen = () => matchMedia('(max-width:760px)').matches;
+// phones: one column, root on top, branches down a spine
+function mindTall(g){
+  const lines = g.appendChild(document.createElementNS(NS, 'g'));
+  const rh = root(g, 0, 0);
+  let y = rh/2 + 24, last = rh/2;
+  const spine = -NW/2 - 20;
+  cur.groups.forEach((gr, i) => {
+    const color = COLORS[i % COLORS.length];
+    const ph = pill(g, 0, y + 20, gr.g, color, 210);
+    el('path', {d:`M${spine} ${y+20} H-105`, stroke:color, 'stroke-width':2}, lines);
+    last = y + 20;
+    y += 20 + ph/2 + 12;
+    let ny = y;
+    gr.n.forEach(nd => {
+      const h = node(g, nd, -NW/2 + 14, ny, color);
+      el('path', {d:`M${-NW/2} ${ny+h/2} h14`, stroke:color, 'stroke-width':1.8}, lines);
+      ny += h + 10;
+    });
+    el('path', {d:`M${-NW/2} ${y-12} V${ny - 10 - nodeH(gr.n[gr.n.length-1])/2}`, fill:'none', stroke:color, 'stroke-width':1.8}, lines);
+    y = ny + 16;
+  });
+  el('path', {d:`M-125 0 H${spine} V${last}`, fill:'none', stroke:'#9aa4b2', 'stroke-width':1.6}, lines);
+}
+function mind(g){
+  if (narrowScreen()) return mindTall(g);
+  const sides = [[], []], tot = [0, 0];
+  cur.groups.forEach((gr, i) => {
+    const s = tot[0] <= tot[1] ? 0 : 1;
+    sides[s].push({gr, color:COLORS[i % COLORS.length]});
+    tot[s] += groupH(gr) + 28;
+  });
+  const lines = g.appendChild(document.createElementNS(NS, 'g'));
+  sides.forEach((list, s) => {
+    const dir = s ? 1 : -1;
+    let y = -(tot[s] - 28) / 2;
+    list.forEach(({gr, color}) => {
+      const h = groupH(gr), mid = y + h/2, gx = dir*235;
+      pill(g, gx, mid, gr.g, color, 160);
+      curve(lines, dir*125, 0, gx - dir*80, mid, color);
+      let ny = y;
+      gr.n.forEach(nd => {
+        const nx = dir > 0 ? 360 : -360 - NW;
+        const nh = node(g, nd, nx, ny, color);
+        curve(lines, gx + dir*80, mid, dir*360, ny + nh/2, color);
+        ny += nh + 10;
+      });
+      y += h + 28;
+    });
+  });
+  root(g, 0, 0);
+}
+function org(g){
+  const per = Math.min(cur.groups.length, matchMedia('(max-width:760px)').matches ? 2 : 3);
+  const colW = NW + 34, lines = g.appendChild(document.createElementNS(NS, 'g'));
+  const total = per * colW;
+  let top = 0;
+  const line = d => el('path', {d, fill:'none', stroke:'#9aa4b2', 'stroke-width':1.6}, lines);
+  const rh = root(g, 0, 0);
+  const spineX = -total/2 - 12;
+  top = rh/2 + 50;
+  const rows = [];
+  for (let i = 0; i < cur.groups.length; i += per) rows.push(cur.groups.slice(i, i+per));
+  if (rows.length > 1) line(`M-125 0 H${spineX}`);
+  let k = 0;
+  rows.forEach((row, r) => {
+    const railY = top - 20;
+    const xs = row.map((_, i) => -row.length*colW/2 + i*colW + 17);
+    const centers = xs.map(x => x + NW/2);
+    if (r === 0){
+      line(`M0 ${rh/2} V${railY} M${Math.min(0,...centers)} ${railY} H${Math.max(0,...centers)}`);
+    } else {
+      line(`M${spineX} 0 V${railY} H${Math.max(...centers)}`);
+    }
+    let tallest = 0;
+    row.forEach((gr, i) => {
+      const x = xs[i], color = COLORS[k++ % COLORS.length];
+      line(`M${x+NW/2} ${railY} V${top}`);
+      const ph = pill(g, x+NW/2, top+22, gr.g, color, 210);
+      let y = top + 22 + ph/2 + 16;
+      el('path', {d:`M${x-9} ${top+22} H${x+20} M${x-9} ${top+22} V${y + groupH(gr) - nodeH(gr.n[gr.n.length-1])/2}`, fill:'none', stroke:color, 'stroke-width':1.6}, lines);
+      gr.n.forEach(nd => {
+        const h = node(g, nd, x, y, color);
+        el('path', {d:`M${x-9} ${y+h/2} H${x}`, stroke:color, 'stroke-width':1.6}, lines);
+        y += h + 10;
+      });
+      tallest = Math.max(tallest, y - top);
+    });
+    top += tallest + 50;
+  });
+}
+function flow(g){
+  const vertical = stage.clientWidth < stage.clientHeight * 1.1;
+  const W = 220, H = 184, gap = 46;
+  cur.flow.forEach((s, i) => {
+    const per = vertical ? 1 : 3;
+    const col = i % per, row = Math.floor(i / per);
+    const x = col*(W+gap), y = row*(H+gap);
+    const color = COLORS[i % COLORS.length];
+    el('rect', {x, y, width:W, height:H, rx:14, fill:'#fff', stroke:color, 'stroke-width':2}, g);
+    el('circle', {cx:x+24, cy:y+24, r:13, fill:color}, g);
+    text(g, x+24, y+29, String(i+1), 13, '#fff', 700, 'middle');
+    text(g, x+46, y+29, s.t, 16, '#14181f', 700);
+    wrap(s.x, 30).forEach((l, j) => text(g, x+14, y+58+j*16, l, 13, '#5b6573'));
+    let lx = x+14, ly = y+100;
+    s.l.forEach(k => {
+      const w = LOGOS[k].w ? 100 : 40;
+      if (lx + w > x + W - 10){ lx = x+14; ly += 38; }
+      logo(g, k, lx, ly, w, LOGOS[k].w ? 32 : 36);
+      lx += w + 12;
+    });
+    if (i < cur.flow.length - 1){
+      const next = (i+1) % per;
+      let d;
+      if (vertical) d = `M${x+W/2} ${y+H} v${gap-4} m-6 -7 l6 7 l6 -7`;
+      else if (next) d = `M${x+W} ${y+H/2} h${gap-4} m-7 -6 l7 6 l-7 6`;
+      else d = `M${x+W/2} ${y+H} v${gap/2} H${W/2} v${gap/2-4} m-6 -7 l6 7 l6 -7`;
+      el('path', {d, fill:'none', stroke:'#9aa4b2', 'stroke-width':2}, g);
+    }
+  });
+}
+
+const apply = () => svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
+function fit(){
+  const cw = stage.clientWidth || 800, ch = stage.clientHeight || 600;
+  const pad = 30;
+  let w = box.width + pad*2, h = box.height + pad*2 + 30;
+  // never enlarge past 1.15x; on narrow screens keep text readable and let the user pan
+  // phones: fit the width and scroll down by dragging
+  const s = narrowScreen() ? Math.min(cw/w, 1.15) : Math.min(cw/w, ch/h, 1.15);
+  vb = {w:cw/s, h:ch/s};
+  vb.x = box.x + box.width/2 - vb.w/2;
+  vb.y = (box.height + pad*2 > vb.h) ? box.y - pad : box.y + box.height/2 - vb.h/2;
+  apply();
+}
+function zoom(f, cx, cy){
+  const r = stage.getBoundingClientRect();
+  const px = cx === undefined ? .5 : (cx - r.left)/r.width;
+  const py = cy === undefined ? .5 : (cy - r.top)/r.height;
+  const w = Math.min(Math.max(vb.w*f, 200), 6000), k = w/vb.w;
+  vb.x += px*vb.w*(1-k); vb.y += py*vb.h*(1-k); vb.w = w; vb.h *= k;
+  apply();
+}
+$('fit').onclick = fit;
+stage.addEventListener('wheel', e => { e.preventDefault(); zoom(e.deltaY > 0 ? 1.1 : .9, e.clientX, e.clientY); }, {passive:false});
+const pts = new Map();
+const dist = () => { const [a,b] = [...pts.values()]; return Math.hypot(a.x-b.x, a.y-b.y); };
+stage.addEventListener('pointerdown', e => { pts.set(e.pointerId, {x:e.clientX, y:e.clientY}); stage.setPointerCapture(e.pointerId); stage.classList.add('drag'); });
+stage.addEventListener('pointermove', e => {
+  const p = pts.get(e.pointerId);
+  if (!p) return;
+  const before = pts.size === 2 ? dist() : 0;
+  const dx = e.clientX - p.x, dy = e.clientY - p.y;
+  p.x = e.clientX; p.y = e.clientY;
+  if (pts.size === 1){
+    const s = vb.w / stage.clientWidth;
+    vb.x -= dx*s; vb.y -= dy*s; apply();
+  } else if (pts.size === 2){
+    const [a,b] = [...pts.values()], now = dist();
+    if (now) zoom(before/now, (a.x+b.x)/2, (a.y+b.y)/2);
+  }
+});
+['pointerup','pointercancel'].forEach(t => stage.addEventListener(t, e => { pts.delete(e.pointerId); if (!pts.size) stage.classList.remove('drag'); }));
+let timer;
+addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(draw, 150); });
+
+
+function draw(){
+  cur = source === 'plan' ? planDiagram() : example;
+  $('title').textContent = cur.name;
+  $('sub').textContent = cur.sub;
+  const isDetails = view === 'details' && source === 'plan';
+  $('details').hidden = !isDetails; stage.hidden = isDetails;
+  document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('primary', b.dataset.view === view));
+  document.querySelector('[data-view=details]').hidden = source !== 'plan';
+  $('fit').hidden = isDetails;
+  if (isDetails){
+    $('details').innerHTML = detailsHTML();
+    $('copyplan').onclick = () => copy(planText()).then(ok => { $('copied').textContent = ok ? 'Plan copied.' : 'Copy failed. Select the text instead.'; });
+    return;
+  }
+  const empty = source === 'plan' && !state.features.size;
+  $('empty').hidden = !empty;
+  svg.textContent = '';
+  if (empty) return;
+  const g = el('g', {}, svg);
+  ({mind, org, flow})[view === 'details' ? 'org' : view](g);
+  box = g.getBBox();
+  fit();
+}
+async function copy(text){
+  try { await navigator.clipboard.writeText(text); return true; } catch (e) {}
+  const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select();
+  let ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+  ta.remove(); return ok;
+}
+
+/* ---------- side panel ---------- */
+function tab(name){
+  document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === name));
+  ['plan','examples','ask'].forEach(p => { $('pane-' + p).hidden = p !== name; });
+  $('ask').hidden = name !== 'ask';
+  if (name === 'plan') source = 'plan';
+  if (name === 'examples') source = 'example';
+  if (source === 'example' && view === 'details') view = 'org';
+  draw();
+}
+function syncPlanner(){
+  $('s-domain').value = state.domain; $('s-email').value = state.email; $('s-github').value = state.github;
+  document.querySelectorAll('[data-f]').forEach(c => { c.checked = state.features.has(c.dataset.f); });
+}
+(function buildPlanner(){
+  let group = null, h = '';
+  FEATURES.forEach(f => {
+    if (f.group !== group){ group = f.group; h += `<h2 class="mono gt">${esc(group)}</h2>`; }
+    h += `<label class="ck"><input type="checkbox" data-f="${f.id}"><span><b>${esc(f.title)}</b><span>${esc(f.desc)}</span></span></label>`;
+  });
+  $('features').innerHTML = h;
+  $('features').addEventListener('change', e => { const id = e.target.dataset.f; if (!id) return; e.target.checked ? state.features.add(id) : state.features.delete(id); source = 'plan'; draw(); });
+  ['domain','email','github'].forEach(k => $('s-' + k).addEventListener('change', e => { state[k] = e.target.value; source = 'plan'; draw(); }));
+  $('clear').onclick = () => { state.features.clear(); state.domain = 'needs'; state.email = 'forward'; state.github = 'needs'; syncPlanner(); source = 'plan'; draw(); };
+  EXAMPLES.forEach(x => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'btn ex'; b.textContent = x.name;
+    const s = document.createElement('small'); s.textContent = x.sub; b.appendChild(s);
+    b.onclick = () => { example = x; source = 'example'; if (view === 'details') view = 'org'; document.querySelectorAll('.ex').forEach(e => e.setAttribute('aria-current', e === b)); draw(); };
+    $('pane-examples').appendChild(b);
+  });
+})();
+document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => tab(b.dataset.tab));
+document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { view = b.dataset.view; draw(); });
+
+/* ---------- chat ---------- */
+const P = {
+  anthropic:{ name:'Anthropic', model:'claude-sonnet-5-6', ph:'sk-ant-...' },
+  openrouter:{ name:'OpenRouter', model:'anthropic/claude-sonnet-5.6', ph:'sk-or-...', extra:' Enter any OpenRouter model ID.' }
+};
+const prov = $('prov'), model = $('model'), key = $('key'), rem = $('rem');
+function loadProv(){
+  const p = prov.value;
+  model.value = get('model.' + p) || P[p].model;
+  key.placeholder = P[p].ph;
+  const k = get('key.' + p); key.value = k || ''; rem.checked = !!k;
+  $('keynote').textContent = 'Sent only to ' + P[p].name + '.' + (P[p].extra || '');
+}
+prov.value = get('provider') === 'openrouter' ? 'openrouter' : 'anthropic'; loadProv();
+prov.onchange = () => { set('provider', prov.value); loadProv(); };
+rem.onchange = () => { if (!rem.checked) set('key.' + prov.value, null); };
+
+const history_ = [];
+function systemPrompt(web){
+  return [
+    'You are the assistant inside Stack Atlas, a planner that helps someone choose the services for a website or app. Today is ' + new Date().toISOString().slice(0, 10) + '.',
+    'Be brief and plain. Recommend the simplest stack that does the job. Ask at most one question, and only when a wrong guess would matter.',
+    'Never invent prices or limits. The limits below were checked 2026-11-14; say so when you rely on them. ' + (web ? 'Use web search to confirm anything that may have changed.' : 'You cannot browse in this message, so say when something needs checking.'),
+    'When you recommend a stack or change the plan, end with one fenced block, language "plan", holding JSON: {"domain":"needs|has","email":"has|forward|mailbox","github":"needs|has","features":["feature id"]}. It lists the whole plan, not only changes. The user presses a button to apply it. Use only the feature ids below. If the planner cannot express something (for example Shopify), say so in words.',
+    'FEATURES: ' + JSON.stringify(FEATURES.map(f => ({ id:f.id, title:f.title, desc:f.desc, uses:f.integ }))),
+    'PARTS: ' + JSON.stringify(Object.keys(INTEGRATIONS).map(id => ({ id, label:INTEGRATIONS[id].label, layer:INTEGRATIONS[id].layer, signup:INTEGRATIONS[id].type, limits:INTEGRATIONS[id].risk || '' }))),
+    'EXAMPLE BUILDS (shown under the Examples tab): ' + JSON.stringify(EXAMPLES.map(e => ({ name:e.name, tools:e.groups.map(g => g.g + ': ' + g.n.map(n => n.t).join(', ')) }))),
+    'CURRENT PLAN: ' + JSON.stringify({ domain:state.domain, email:state.email, github:state.github, features:[...state.features] }) + (source === 'example' ? ' The user is looking at the example "' + example.name + '".' : '')
+  ].join('\n');
+}
+async function jfetch(url, opt){
+  const r = await fetch(url, opt); const t = await r.text(); let j;
+  try { j = JSON.parse(t); } catch (e) { throw new Error('HTTP ' + r.status + ': ' + t.slice(0, 200)); }
+  if (!r.ok){
+    let m = (j.error && (j.error.message || j.error)) || ('HTTP ' + r.status); m = typeof m === 'string' ? m : JSON.stringify(m);
+    if (r.status === 401) m = 'The key was rejected (401). Check that you pasted the whole key and picked the matching provider. ' + m;
+    else if (r.status === 429) m = 'Rate limit or spend limit reached (429). Wait a minute, or check your limits. ' + m;
+    else if (r.status === 402) m = 'Not enough credits (402). Add credits, or pick a cheaper model. ' + m;
+    throw new Error(m);
+  }
+  return j;
+}
+const CALL = {
+  anthropic: async (k, m, sys, msgs, web) => {
+    const send = msgs.slice(); let text = ''; const cites = [];
+    for (let n = 0; n < 4; n++){
+      const body = { model:m, max_tokens:4000, system:sys, messages:send };
+      if (web) body.tools = [{ type:'web_search_20250305', name:'web_search', max_uses:4 }];
+      const j = await jfetch('https://api.anthropic.com/v1/messages', { method:'POST', headers:{ 'content-type':'application/json', 'x-api-key':k, 'anthropic-version':'2023-06-01', 'anthropic-dangerous-direct-browser-access':'true' }, body:JSON.stringify(body) });
+      (j.content || []).forEach(b => { if (b.type === 'text'){ text += b.text; (b.citations || []).forEach(c => { if (c.url) cites.push({ title:c.title || c.url, url:c.url }); }); } });
+      if (j.stop_reason === 'max_tokens') text += '\n\n(Cut off. Ask me to continue.)';
+      if (j.stop_reason !== 'pause_turn') break;
+      send.push({ role:'assistant', content:j.content });
+    }
+    return { text, cites };
+  },
+  openrouter: async (k, m, sys, msgs, web) => {
+    const body = { model:m, max_tokens:4000, messages:[{ role:'system', content:sys }].concat(msgs) };
+    if (web) body.tools = [{ type:'openrouter:web_search', parameters:{ max_results:5, max_uses:4 } }];
+    const j = await jfetch('https://openrouter.ai/api/v1/chat/completions', { method:'POST', headers:{ 'content-type':'application/json', 'Authorization':'Bearer ' + k }, body:JSON.stringify(body) });
+    const c = (j.choices || [])[0];
+    if (j.error || !c || c.error) throw new Error(((j.error || (c && c.error) || {}).message) || 'OpenRouter returned no answer. Try again, or pick another model.');
+    const msg = c.message || {};
+    let text = typeof msg.content === 'string' ? msg.content : (msg.content || []).map(p => (p && p.text) || '').join('');
+    if (c.finish_reason === 'length') text += '\n\n(Cut off. Ask me to continue.)';
+    const cites = [];
+    (msg.annotations || []).forEach(a => { const u = a && (a.url_citation || a); if (u && u.url) cites.push({ title:u.title || u.url, url:u.url }); });
+    return { text, cites };
+  }
+};
+function takePlan(text){
+  const m = text.match(/```plan\s*([\s\S]*?)```/);
+  if (!m) return { text, plan:null };
+  let plan = null;
+  try {
+    const p = JSON.parse(m[1]);
+    const pick = (v, ok, d) => ok.includes(v) ? v : d;
+    plan = { domain:pick(p.domain, ['needs','has'], state.domain), email:pick(p.email, ['has','forward','mailbox'], state.email), github:pick(p.github, ['needs','has'], state.github), features:(p.features || []).filter(id => FEATURES.some(f => f.id === id)) };
+  } catch (e) {}
+  return { text: plan ? text.replace(m[0], '').trim() : text, plan };
+}
+/* Minimal, escape-first formatting: paragraphs, lists, bold, code. No raw HTML from the model reaches the page. */
+function format(t){
+  const inline = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>');
+  return t.split(/\n{2,}/).map(block => {
+    const lines = block.split('\n');
+    if (lines.every(l => /^\s*([-*]|\d+\.)\s+/.test(l))){
+      const tag = /^\s*\d/.test(lines[0]) ? 'ol' : 'ul';
+      return '<' + tag + '>' + lines.map(l => '<li>' + inline(l.replace(/^\s*([-*]|\d+\.)\s+/, '')) + '</li>').join('') + '</' + tag + '>';
+    }
+    return '<p>' + lines.map(l => inline(l.replace(/^#+\s*/, ''))).join('<br>') + '</p>';
+  }).join('');
+}
+function bubble(cls){
+  const d = document.createElement('div'); d.className = 'msg' + (cls ? ' ' + cls : ''); $('log').appendChild(d); return d;
+}
+function safeUrl(u){ try { const p = new URL(String(u)); return (p.protocol === 'https:' || p.protocol === 'http:') ? p.href : ''; } catch (e) { return ''; } }
+let busy = false;
+async function ask(question){
+  if (busy || !question) return;
+  const p = prov.value, k = key.value.trim(), m = model.value.trim() || P[p].model;
+  if (!k){ $('keybox').open = true; const d = bubble('err'); d.textContent = 'Add your ' + P[p].name + ' API key first.'; key.focus(); return; }
+  if (rem.checked){ set('key.' + p, k); set('model.' + p, m); } else set('key.' + p, null);
+  busy = true; $('send').disabled = true; $('keybox').open = false; $('starters').hidden = true;
+  bubble('me').textContent = question;
+  const wait = bubble(); wait.textContent = $('web').checked ? 'Searching and thinking...' : 'Thinking...';
+  wait.scrollIntoView({ block:'end' });
+  const msgs = history_.concat({ role:'user', content:question });
+  try {
+    const r = await CALL[p](k, m, systemPrompt($('web').checked), msgs, $('web').checked);
+    if (!r.text) throw new Error('The model returned no text. Try again, or switch models.');
+    history_.push({ role:'user', content:question }, { role:'assistant', content:r.text });
+    if (history_.length > 20) history_.splice(0, history_.length - 20);
+    const out = takePlan(r.text);
+    wait.innerHTML = format(out.text);
+    const seen = new Set();
+    r.cites.forEach(c => { const u = safeUrl(c.url); if (!u || seen.has(u)) return; seen.add(u); const a = document.createElement('a'); a.className = 'src'; a.href = u; a.target = '_blank'; a.rel = 'noopener'; a.textContent = c.title; wait.appendChild(a); });
+    if (out.plan){
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'btn primary';
+      b.textContent = 'Apply to my plan (' + out.plan.features.length + ' features)';
+      b.onclick = () => { state.domain = out.plan.domain; state.email = out.plan.email; state.github = out.plan.github; state.features = new Set(out.plan.features); syncPlanner(); source = 'plan'; if (view === 'details') view = 'org'; draw(); b.textContent = 'Applied'; };
+      wait.appendChild(b);
+    }
+    $('q').value = '';
+  } catch (err) {
+    let msg = String((err && err.message) || err);
+    if (/Failed to fetch|NetworkError|Load failed/i.test(msg)) msg = 'Could not reach ' + P[p].name + '. Check your connection, or whether an extension is blocking the request.';
+    wait.className = 'msg err'; wait.textContent = msg;
+  } finally { busy = false; $('send').disabled = false; }
+}
+$('ask').addEventListener('submit', e => { e.preventDefault(); ask($('q').value.trim()); });
+$('q').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); ask($('q').value.trim()); } });
+['I sell a digital guide. What do I need?', 'A local bakery wants online pickup orders.', 'What can go wrong with my current plan?'].forEach(t => {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = t; b.onclick = () => { $('q').value = t; ask(t); }; $('starters').appendChild(b);
+});
+
+/* ---------- embed height (byok.dtdm.us tool page) ---------- */
+let embedded = false; try { embedded = window.self !== window.top; } catch (e) { embedded = true; }
+if (embedded){
+  document.documentElement.classList.add('embedded');
+  const post = () => { try { parent.postMessage({ byokHeight: document.body.offsetHeight }, '*'); } catch (e) {} };
+  if (window.ResizeObserver) new ResizeObserver(post).observe(document.body);
+  window.addEventListener('load', post);
+}
+tab('plan');
+</script>
+</body>
+</html>
